@@ -1,13 +1,24 @@
 /**
  * ============================================================================
- * VSTEP UNIFIED ACCESS TRACKER v1.1 (English with Miss Nguyet)
- * Ghi nhận Lịch sử truy cập chi tiết về Google Sheet Tổng & File Sheet riêng
- * của từng web: Họ tên, Lớp, Thời gian bắt đầu, Thời gian sử dụng thực tế,
- * Nội dung học, Kết quả (nếu có), Thiết bị.
- * - Tách biệt key lưu trữ theo từng trang web (chống lẫn localStorage giữa
- *   các trang dùng chung tên miền github.io).
- * - Chặn tuyệt đối tài khoản Giáo viên (PTMN / GV) & không ghi khi màn hình
- *   đăng nhập còn đang mở.
+ * VSTEP UNIFIED ACCESS, WORK CAPTURE & TEACHER MANAGER v2.0
+ * Giáo viên: Miss Nguyệt (English with Miss Nguyet)
+ * ============================================================================
+ * 1. LỊCH SỬ TRUY CẬP CHI TIẾT (Học viên):
+ *    - Ghi nhận Họ tên, Lớp, Thời gian bắt đầu, Thời gian dùng thực tế,
+ *      Nội dung học, Kết quả, Thiết bị -> Google Sheet Tổng + File riêng từng web.
+ *    - Cô lập localStorage theo từng SITE_ID (không bao giờ lẫn tên giữa 29 web).
+ *    - Chặn tuyệt đối tài khoản Giáo viên (PTMN / GV).
+ *
+ * 2. TỰ ĐỘNG LƯU BÀI LÀM CHI TIẾT THEO KỸ NĂNG (v2.0):
+ *    - SPEAKING : Tự động tải bản ghi âm (blob:) lên Google Drive & lưu link.
+ *    - WRITING  : Tự động lưu toàn văn bài viết (Task 1 / Task 2 / Essay / Letter / Câu) + Điểm.
+ *    - LISTENING: Tự động lưu kết quả trắc nghiệm & bài nghe chép chính tả (Dictation).
+ *    - READING  : Tự động lưu điểm bài đọc, phân tích từng Passage & kết quả.
+ *
+ * 3. MỤC "👩‍🏫 QUẢN LÝ HỌC VIÊN" NGAY TRONG TỪNG WEB (CHỈ HIỆN CHO GIÁO VIÊN):
+ *    - Khi đăng nhập PTMN / GV trên bất kỳ web nào -> hiện nút "👩‍🏫 Quản Lý Học Viên"
+ *      để xem truy cập cụ thể, nghe lại bản ghi âm Speaking, đọc bài viết Writing,
+ *      xem điểm Listening/Reading và mở ngay báo cáo Google Sheet của web đó.
  * ============================================================================
  */
 (function () {
@@ -16,6 +27,7 @@
   window.__VSTEP_ACCESS_TRACKER_LOADED__ = true;
 
   var ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbyV8efK2p2EuHl24OVW3njDJfAl12OOsArvvxgXVX0du1aM1_EbmtkUrkac9d9uZLmL/exec';
+  var TEACHER_API_KEY = 'PTMN_VSTEP_2026';
 
   var currentScript = document.currentScript;
   if (!currentScript) {
@@ -42,15 +54,20 @@
   var pendingFlushTimer = null;
   var sessionState = null;
 
-  // Bản đồ key localStorage riêng của TỪNG trang web (tránh đọc nhầm key của web khác trên cùng domain github.io)
+  // Chống gửi trùng bài làm / bản ghi âm
+  var uploadedAudioBlobUrls = {};
+  var sentSubmissionHashes = {};
+  var teacherUiMounted = false;
+
+  // Bản đồ key localStorage riêng của TỪNG trang web
   var SITE_LOCAL_KEYS = {
     'vstepmocktests': ['pair:vstep_student_name|vstep_student_class'],
     'vstepspeakingmocktests': ['pair:vstep_student_name|vstep_student_class'],
     'vstepwritingmocktests': ['pair:vstep_student_name|vstep_student_class'],
     'vstepreadingmocktests': ['pair:vstep_student_name|vstep_student_class'],
     'vsteplisteningmocktests': ['pair:vstep_student_name|vstep_student_class', 'json:vstep_user_session'],
-    'vstepwritingpractice-b1': [], // dùng sessionStorage current_user_name/class
-    'vstepwritingpractice-b2': [], // dùng sessionStorage current_user_name/class
+    'vstepwritingpractice-b1': [],
+    'vstepwritingpractice-b2': [],
     'vstepwritingtask1practice': ['json:letter_student_profile'],
     'vstepwritingtask1practice-b1': ['json:letter_student_profile'],
     'vstepwritingtask1practice-b2': ['json:letter_student_profile'],
@@ -78,6 +95,14 @@
   // ==========================================================================
   // 1. TIỆN ÍCH CHUNG
   // ==========================================================================
+
+  function escHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
   function formatNowVN(dateObj) {
     var d = dateObj || new Date();
@@ -119,6 +144,21 @@
       .replace(/\s+/g, '')
       .toUpperCase()
       .trim();
+  }
+
+  function countWords(text) {
+    var s = String(text || '').trim();
+    if (!s) return 0;
+    return s.split(/\s+/).filter(Boolean).length;
+  }
+
+  function simpleHash(str) {
+    var h = 5381;
+    for (var i = 0; i < str.length; i++) {
+      h = ((h << 5) + h) + str.charCodeAt(i);
+      h = h & h;
+    }
+    return String(h >>> 0);
   }
 
   function isTeacherAccount(name, classCode) {
@@ -165,6 +205,15 @@
     else if (/Win/i.test(ua)) os = 'Windows';
 
     return browser + ' - ' + os;
+  }
+
+  function inferSiteSkill() {
+    var s = stripTones(SITE_ID + ' ' + SITE_NAME);
+    if (s.indexOf('speak') !== -1 || s.indexOf('pronun') !== -1) return 'SPEAKING';
+    if (s.indexOf('writ') !== -1 || s.indexOf('luan') !== -1 || s.indexOf('thu') !== -1 || s.indexOf('cau') !== -1) return 'WRITING';
+    if (s.indexOf('listen') !== -1 || s.indexOf('nghe') !== -1 || s.indexOf('toeic') !== -1) return 'LISTENING';
+    if (s.indexOf('read') !== -1) return 'READING';
+    return 'VSTEP';
   }
 
   function safeStorageGet(store, key) {
@@ -217,7 +266,6 @@
     return true;
   }
 
-  // Kiểm tra xem màn hình / hộp thoại đăng nhập có đang che màn hình không
   function isLoginModalCurrentlyOpen() {
     var modalSelectors = [
       '#lock-screen.active',
@@ -236,7 +284,6 @@
     for (var i = 0; i < modalSelectors.length; i++) {
       var el = document.querySelector(modalSelectors[i]);
       if (el && isVisible(el)) {
-        // Phải thực sự chứa ô input đăng nhập bên trong mới coi là modal đăng nhập đang mở
         if (el.querySelector('input[type="text"], input[type="password"]')) {
           return true;
         }
@@ -246,7 +293,7 @@
   }
 
   // ==========================================================================
-  // 2. NHẬN DIỆN HỌ TÊN & LỚP THEO TỪNG SITE (CHỐNG LẪN LOCALSTORAGE & CHẶN GV)
+  // 2. NHẬN DIỆN HỌC VIÊN & GIÁO VIÊN (CÔ LẬP THEO SITE_ID)
   // ==========================================================================
 
   var cachedLoginInput = safeJsonParse(safeStorageGet(sessionStorage, TAB_LOGIN_CACHE_KEY)) || { name: '', classCode: '' };
@@ -255,8 +302,10 @@
     if (isTeacher) {
       safeStorageSet(sessionStorage, TEACHER_FLAG_KEY, '1');
       sessionState = null;
+      mountTeacherManagerButton();
     } else {
       safeStorageRemove(sessionStorage, TEACHER_FLAG_KEY);
+      unmountTeacherManagerButton();
     }
   }
 
@@ -332,21 +381,20 @@
   }
 
   function detectStudentIdentity() {
-    // 0. Nếu trang đang bật chế độ giáo viên hoặc tab này đã đăng nhập bằng PTMN / GV -> DỪNG NGAY!
     if (document.body && document.body.classList.contains('teacher-mode')) {
       markTeacherSession(true);
       return null;
     }
     if (isMarkedTeacherSession()) {
+      mountTeacherManagerButton();
       return null;
     }
 
-    // Không ghi dữ liệu khi modal đăng nhập vẫn đang mở che màn hình
     if (isLoginModalCurrentlyOpen()) {
       return null;
     }
 
-    // 1. Kiểm tra VstepAuth API trước tiên (Speaking Mock Tests, v.v.)
+    // 1. VstepAuth API
     try {
       if (window.VstepAuth && typeof window.VstepAuth.getStudentInfo === 'function') {
         var authInfo = window.VstepAuth.getStudentInfo();
@@ -359,26 +407,22 @@
             return null;
           }
           var authParsed = splitNameAndClass(authInfo.name, authInfo.classCode || authInfo.className || '');
-          if (authParsed.name && !isPlaceholderName(authParsed.name)) {
-            return authParsed;
-          }
+          if (authParsed.name && !isPlaceholderName(authParsed.name)) return authParsed;
         }
       }
     } catch (_) {}
 
-    // 2. Kiểm tra thông tin vừa đăng nhập trực tiếp trên tab hiện tại
+    // 2. Thông tin vừa đăng nhập trực tiếp trên tab hiện tại
     if (cachedLoginInput && (cachedLoginInput.name || cachedLoginInput.classCode)) {
       if (isTeacherAccount(cachedLoginInput.name, cachedLoginInput.classCode)) {
         markTeacherSession(true);
         return null;
       }
       var cachedParsed = splitNameAndClass(cachedLoginInput.name, cachedLoginInput.classCode);
-      if (cachedParsed.name && !isPlaceholderName(cachedParsed.name)) {
-        return cachedParsed;
-      }
+      if (cachedParsed.name && !isPlaceholderName(cachedParsed.name)) return cachedParsed;
     }
 
-    // 3. Kiểm tra sessionStorage (chỉ thuộc riêng tab hiện tại — ưu tiên tuyệt đối trước localStorage!)
+    // 3. sessionStorage riêng của tab hiện tại
     var sessionSpecs = [
       'pair:unlocked_student_name|unlocked_student_class',
       'pair:current_user_name|current_user_class',
@@ -398,12 +442,10 @@
         markTeacherSession(true);
         return null;
       }
-      if (sCand.name && !isPlaceholderName(sCand.name)) {
-        return sCand;
-      }
+      if (sCand.name && !isPlaceholderName(sCand.name)) return sCand;
     }
 
-    // 4. Kiểm tra badge tên học viên đang hiển thị thực tế trên giao diện trang hiện tại
+    // 4. Badge hiển thị tên trên giao diện
     var badgeSelectors = [
       '#display-student-name', '#student-display-name', '#user-name-display',
       '#display-name', '#header-student-name', '.student-name-badge', '#profile-name-display'
@@ -417,13 +459,11 @@
           return null;
         }
         var bParsed = splitNameAndClass(btxt, '');
-        if (bParsed.name && !isPlaceholderName(bParsed.name)) {
-          return bParsed;
-        }
+        if (bParsed.name && !isPlaceholderName(bParsed.name)) return bParsed;
       }
     }
 
-    // 5. CHỈ đọc đúng key localStorage thuộc riêng SITE_ID hiện tại (KHÔNG đọc key của web khác!)
+    // 5. CHỈ đọc key localStorage của riêng SITE_ID hiện tại
     var localSpecs = Object.prototype.hasOwnProperty.call(SITE_LOCAL_KEYS, SITE_ID)
       ? SITE_LOCAL_KEYS[SITE_ID]
       : ['pair:vstep_student_name|vstep_student_class'];
@@ -435,16 +475,14 @@
         markTeacherSession(true);
         return null;
       }
-      if (lCand.name && !isPlaceholderName(lCand.name)) {
-        return lCand;
-      }
+      if (lCand.name && !isPlaceholderName(lCand.name)) return lCand;
     }
 
     return null;
   }
 
   // ==========================================================================
-  // 3. TỰ ĐỘNG NHẬN DIỆN NỘI DUNG HỌC & KẾT QUẢ (NẾU CÓ)
+  // 3. NHẬN DIỆN NỘI DUNG HỌC & KẾT QUẢ
   // ==========================================================================
 
   function isGenericLabel(text) {
@@ -465,41 +503,26 @@
 
   function detectCurrentContent() {
     var parts = [];
-
     try {
       var decodedPath = decodeURIComponent(location.pathname || '');
       var mTest = decodedPath.match(/test\s*0*(\d+)/i);
-      if (mTest) {
-        parts.push('Test ' + String(mTest[1]).padStart(2, '0'));
-      }
+      if (mTest) parts.push('Test ' + String(mTest[1]).padStart(2, '0'));
     } catch (_) {}
 
     var activeSelectors = [
-      '.sidebar .active',
-      '.nav-item.active',
-      '.topic-item.active',
-      '.lesson-item.active',
-      '.test-item.active',
-      '.practice-item.active',
-      '.unit-item.active',
-      '.menu-item.active',
-      '.tab-btn.active',
-      '.skill-tab.active',
-      '.part-tab.active',
-      '.timeline-step.active',
-      '.step-btn.active',
-      '[aria-current="page"]'
+      '.sidebar .active', '.nav-item.active', '.topic-item.active', '.lesson-item.active',
+      '.test-item.active', '.practice-item.active', '.unit-item.active', '.menu-item.active',
+      '.tab-btn.active', '.skill-tab.active', '.part-tab.active', '.timeline-step.active',
+      '.step-btn.active', '[aria-current="page"]'
     ];
-
     var seenNorm = {};
     for (var i = 0; i < activeSelectors.length; i++) {
       var els = document.querySelectorAll(activeSelectors[i]);
       for (var k = 0; k < els.length; k++) {
         var el = els[k];
         if (!isVisible(el)) continue;
-        if (el.closest && el.closest('#login-modal, #auth-modal, #welcome-modal, .lock-screen-overlay, .login-overlay')) continue;
-        var txt = cleanText(el.innerText || el.textContent, 80);
-        txt = txt.replace(/\s*\(\d+\/\d+\)\s*$/, '').trim();
+        if (el.closest && el.closest('#vsm-teacher-modal, #login-modal, #auth-modal, #welcome-modal, .lock-screen-overlay, .login-overlay')) continue;
+        var txt = cleanText(el.innerText || el.textContent, 80).replace(/\s*\(\d+\/\d+\)\s*$/, '').trim();
         var norm = stripTones(txt);
         if (txt && txt.length >= 2 && !isGenericLabel(txt) && !seenNorm[norm]) {
           seenNorm[norm] = true;
@@ -511,26 +534,15 @@
     }
 
     var titleSelectors = [
-      '#practice-title',
-      '#topic-title',
-      '#lesson-title',
-      '#current-topic-title',
-      '#test-title',
-      '#exam-title',
-      '#passage-title',
-      '#part-title',
-      '.topic-header h2',
-      '.lesson-header h1',
-      '.lesson-header h2',
-      '.screen-view.active h2',
-      '.main-content h1',
-      '.main-content h2'
+      '#practice-title', '#topic-title', '#lesson-title', '#current-topic-title',
+      '#test-title', '#exam-title', '#passage-title', '#part-title',
+      '.topic-header h2', '.lesson-header h1', '.lesson-header h2',
+      '.screen-view.active h2', '.main-content h1', '.main-content h2'
     ];
-
     for (var t = 0; t < titleSelectors.length; t++) {
       var tel = document.querySelector(titleSelectors[t]);
       if (!tel || !isVisible(tel)) continue;
-      if (tel.closest && tel.closest('#login-modal, #auth-modal, #welcome-modal, .lock-screen-overlay, .login-overlay')) continue;
+      if (tel.closest && tel.closest('#vsm-teacher-modal, #login-modal, #auth-modal, #welcome-modal, .lock-screen-overlay, .login-overlay')) continue;
       var ttxt = cleanText(tel.innerText || tel.textContent, 90);
       var tnorm = stripTones(ttxt);
       if (ttxt && !isGenericLabel(ttxt) && !seenNorm[tnorm]) {
@@ -543,15 +555,14 @@
       }
     }
 
-    if (parts.length === 0) return '';
-    return parts.slice(0, 3).join(' - ');
+    return parts.length ? parts.slice(0, 3).join(' - ') : '';
   }
 
   function detectCurrentResult() {
     var findings = [];
     var seen = {};
     function addFinding(label) {
-      var c = cleanText(label, 120);
+      var c = cleanText(label, 140);
       var n = stripTones(c);
       if (c && !seen[n]) {
         seen[n] = true;
@@ -559,7 +570,7 @@
       }
     }
 
-    // 0. VSTEP Full 4-Skills Mock Test (#result-screen.active)
+    // 0. VSTEP Full 4-Skills Mock Test
     var mockResultScreen = document.getElementById('result-screen');
     if (mockResultScreen && mockResultScreen.classList.contains('active')) {
       var lVal = document.getElementById('score-listening-val');
@@ -573,38 +584,34 @@
       if (rVal) summaryParts.push('Đọc: ' + cleanText(rVal.textContent) + '/40' + (rVstep ? ' (' + cleanText(rVstep.textContent) + ')' : ''));
       if (wWords && parseInt(wWords.textContent, 10) > 0) summaryParts.push('Viết: ' + cleanText(wWords.textContent) + ' từ');
       if (sRecs && parseInt(sRecs.textContent, 10) > 0) summaryParts.push('Nói: ' + cleanText(sRecs.textContent) + '/3 file');
-      if (summaryParts.length) {
-        return summaryParts.join(' | ');
-      }
+      if (summaryParts.length) return summaryParts.join(' | ');
     }
 
-    var scoreSelectors = [
-      '#score-container',
-      '#score-display',
-      '#result-score',
-      '#final-score',
-      '#total-score',
-      '#quiz-score',
-      '#exam-score',
-      '.score-value',
-      '.result-score',
-      '.final-score',
-      '.band-score',
-      '.sg-overall-band',
-      '.sg-band-value',
-      '.sg-score-val',
-      '.vstep-ai-overall-score',
-      '.ai-overall-score',
-      '.ai-score-number',
-      '#result-screen.active .result-summary',
-      '#result-screen.active .score-card'
-    ];
+    // 1. Reading Mock Tests chi tiết
+    var rScore = document.getElementById('results-score-num');
+    var rCorrect = document.getElementById('results-correct-count');
+    var rBand = document.getElementById('results-band-tag');
+    if (rScore && isVisible(rScore)) {
+      var rParts = ['Điểm Reading: ' + cleanText(rScore.textContent)];
+      if (rCorrect && isVisible(rCorrect)) rParts.push(cleanText(rCorrect.textContent));
+      if (rBand && isVisible(rBand)) rParts.push(cleanText(rBand.textContent));
+      addFinding(rParts.join(' | '));
+    }
 
+    // 2. Các khung điểm số phổ biến
+    var scoreSelectors = [
+      '#score-container', '#score-display', '#score-display-10', '#estimated-score',
+      '#result-score', '#final-score', '#total-score', '#quiz-score', '#exam-score',
+      '#cbt-review-score-text', '.score-value', '.result-score', '.final-score',
+      '.band-score', '.sg-overall-band', '.sg-band-value', '.sg-score-val',
+      '.vstep-ai-overall-score', '.ai-overall-score', '.ai-score-number'
+    ];
     for (var i = 0; i < scoreSelectors.length; i++) {
       var els = document.querySelectorAll(scoreSelectors[i]);
       for (var k = 0; k < els.length; k++) {
         var el = els[k];
         if (!isVisible(el)) continue;
+        if (el.closest && el.closest('#vsm-teacher-modal')) continue;
         var txt = cleanText(el.innerText || el.textContent, 140);
         if (!txt) continue;
         if (/(\d+(?:[.,]\d+)?\s*\/\s*\d+|\d+\s*%|band\s*[abc]\d|điểm|score|\b[0-9](?:[.,][05])?\b)/i.test(txt)) {
@@ -615,6 +622,7 @@
       if (findings.length >= 2) break;
     }
 
+    // 3. Speaking Mock Test review screen
     var reviewView = document.getElementById('view-review');
     if (reviewView && reviewView.classList.contains('active')) {
       var recCount = 0;
@@ -622,13 +630,10 @@
         var audioEl = document.getElementById('p' + p + '-audio');
         if (audioEl && audioEl.src && audioEl.src.indexOf('blob:') === 0) recCount++;
       }
-      if (recCount > 0) {
-        addFinding('Hoàn thành bài nói (' + recCount + '/3 phần có ghi âm)');
-      } else {
-        addFinding('Đã hoàn thành bài thi nói');
-      }
+      addFinding(recCount > 0 ? ('Hoàn thành bài nói (' + recCount + '/3 phần có ghi âm)') : 'Đã hoàn thành bài thi nói');
     }
 
+    // 4. Đếm số từ bài viết
     var wordCountSelectors = ['#word-count', '#task1-word-count', '#task2-word-count', '.word-count-value', '.word-counter'];
     for (var w = 0; w < wordCountSelectors.length; w++) {
       var wel = document.querySelector(wordCountSelectors[w]);
@@ -645,7 +650,215 @@
   }
 
   // ==========================================================================
-  // 4. QUẢN LÝ PHIÊN HỌC & GỬI DỮ LIỆU VỀ GOOGLE SHEET
+  // 4. TỰ ĐỘNG BẮT & LƯU BÀI LÀM CHI TIẾT (SPEAKING / WRITING / LISTENING / READING)
+  // ==========================================================================
+
+  function sendSubmissionPayload(subData, useBeacon) {
+    if (!sessionState || isMarkedTeacherSession()) return;
+    if (!sessionState.studentName || isTeacherAccount(sessionState.studentName, sessionState.classCode)) return;
+
+    var payload = {
+      action: 'submission',
+      submissionId: subData.submissionId,
+      studentName: sessionState.studentName,
+      classCode: sessionState.classCode || 'Chưa rõ',
+      siteId: SITE_ID,
+      siteName: SITE_NAME,
+      skillType: subData.skillType || inferSiteSkill(),
+      topic: cleanText(subData.topic || detectCurrentContent() || SITE_NAME, 280),
+      result: cleanText(subData.result || detectCurrentResult() || '', 380),
+      workText: String(subData.workText || '').trim(),
+      audioBase64: subData.audioBase64 || '',
+      audioMime: subData.audioMime || '',
+      audioLabel: subData.audioLabel || ''
+    };
+
+    var body = JSON.stringify(payload);
+    try {
+      if (useBeacon && navigator.sendBeacon && body.length < 60000) {
+        var blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
+        if (navigator.sendBeacon(ENDPOINT_URL, blob)) return;
+      }
+      fetch(ENDPOINT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        keepalive: body.length < 60000,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: body
+      }).catch(function () {});
+    } catch (_) {}
+  }
+
+  // 4A. SPEAKING: Tự động bắt mọi bản ghi âm <audio src="blob:..."> & lưu Google Drive
+  function scanAndUploadSpeakingAudios() {
+    if (!sessionState || isMarkedTeacherSession()) return;
+    var audios = document.querySelectorAll('audio');
+    for (var i = 0; i < audios.length; i++) {
+      var el = audios[i];
+      if (!el.src || el.src.indexOf('blob:') !== 0) continue;
+      if (el.closest && el.closest('#vsm-teacher-modal')) continue;
+      var blobUrl = el.src;
+      if (uploadedAudioBlobUrls[blobUrl]) continue;
+      uploadedAudioBlobUrls[blobUrl] = 'pending';
+
+      (function (audioEl, url, idx) {
+        setTimeout(function () {
+          fetch(url)
+            .then(function (r) { return r.blob(); })
+            .then(function (blob) {
+              // Bỏ qua file rỗng hoặc quá lớn (> 6.5MB để tránh quá tải base64)
+              if (!blob || blob.size < 1200 || blob.size > 6.5 * 1024 * 1024) {
+                uploadedAudioBlobUrls[url] = 'skipped';
+                return;
+              }
+              var reader = new FileReader();
+              reader.onloadend = function () {
+                var dataUrl = String(reader.result || '');
+                var commaIdx = dataUrl.indexOf(',');
+                if (commaIdx === -1) return;
+                var b64 = dataUrl.slice(commaIdx + 1);
+                var label = 'Ghi âm';
+                if (/p1|part1/i.test(audioEl.id)) label = 'Part 01';
+                else if (/p2|part2/i.test(audioEl.id)) label = 'Part 02';
+                else if (/p3|part3/i.test(audioEl.id)) label = 'Part 03';
+                else label = 'Ghi âm ' + (idx + 1);
+
+                var testPrefix = detectCurrentContent() || SITE_NAME;
+                var subId = 'spk_' + sessionState.sessionId + '_' + simpleHash(testPrefix);
+                uploadedAudioBlobUrls[url] = 'done';
+
+                sendSubmissionPayload({
+                  submissionId: subId,
+                  skillType: 'SPEAKING',
+                  topic: testPrefix,
+                  result: detectCurrentResult() || ('Đã ghi âm ' + label),
+                  workText: 'Học viên đã thực hiện thu âm ' + label + ' (' + Math.round(blob.size / 1024) + ' KB)',
+                  audioBase64: b64,
+                  audioMime: blob.type || 'audio/mp4',
+                  audioLabel: label
+                }, false);
+              };
+              reader.readAsDataURL(blob);
+            })
+            .catch(function () {
+              uploadedAudioBlobUrls[url] = 'error';
+            });
+        }, 900);
+      })(el, blobUrl, i);
+    }
+  }
+
+  // 4B. WRITING: Tự động bắt toàn văn bài viết (Task 1 / Task 2 / Essay / Letter / Câu)
+  function captureWritingWork(useBeacon) {
+    if (!sessionState || isMarkedTeacherSession()) return;
+    var ignoredIds = ['teacher-feedback', 'backup-code-textarea', 'import-textarea', 'p3-own-idea-input'];
+    var textareas = document.querySelectorAll('textarea');
+    var collected = [];
+    var totalWords = 0;
+
+    for (var i = 0; i < textareas.length; i++) {
+      var ta = textareas[i];
+      if (ta.closest && ta.closest('#vsm-teacher-modal, #login-modal, #auth-modal, .lock-screen-overlay')) continue;
+      if (ta.id && ignoredIds.indexOf(ta.id) !== -1) continue;
+      if (/backup|import|export|json|feedback|note/i.test(ta.id || '')) continue;
+      var val = String(ta.value || '').trim();
+      var wc = countWords(val);
+      if (wc < 20) continue;
+      // Tránh bắt nhầm JSON sao lưu
+      if (val.charAt(0) === '{' && val.charAt(val.length - 1) === '}') continue;
+
+      var label = 'Bài viết';
+      if (/task1|letter/i.test(ta.id || '')) label = 'TASK 1 (THƯ)';
+      else if (/task2|essay/i.test(ta.id || '')) label = 'TASK 2 (LUẬN)';
+      else if (/dt-sent|dict/i.test(ta.id || '')) label = 'NGHE CHÉP CHÍNH TẢ';
+      collected.push('[' + label + ' - ' + wc + ' từ]\n' + val);
+      totalWords += wc;
+    }
+
+    if (!collected.length || totalWords < 25) return;
+
+    var combinedText = collected.join('\n\n────────────────────────\n\n');
+    var res = detectCurrentResult();
+    var topic = detectCurrentContent() || SITE_NAME;
+    var isDictation = /NGHE CHÉP CHÍNH TẢ/.test(combinedText);
+    var sig = simpleHash(topic + '|' + combinedText + '|' + res);
+    if (sentSubmissionHashes[sig]) return;
+    sentSubmissionHashes[sig] = true;
+
+    var subId = (isDictation ? 'dict_' : 'wrt_') + sessionState.sessionId + '_' + simpleHash(topic);
+    sendSubmissionPayload({
+      submissionId: subId,
+      skillType: isDictation ? 'LISTENING - CHÉP CHÍNH TẢ' : 'WRITING',
+      topic: topic,
+      result: res || ('Đã viết ' + totalWords + ' từ'),
+      workText: combinedText
+    }, useBeacon);
+  }
+
+  // 4C. LISTENING (Trắc nghiệm & Chép chính tả) & READING (Kết quả bài đọc)
+  function captureQuizAndDictationResult(useBeacon) {
+    if (!sessionState || isMarkedTeacherSession()) return;
+    var skill = inferSiteSkill();
+    if (skill !== 'LISTENING' && skill !== 'READING' && SITE_ID !== 'vstepmocktests') return;
+
+    var res = detectCurrentResult();
+    if (!res) return;
+
+    // Tránh gửi khi chỉ có số 0/0 chưa làm bài
+    if (/^\s*0\s*\/\s*\d+\s*$/.test(res)) return;
+
+    var details = [];
+    // Reading breakdown từng passage (READING MOCK TESTS)
+    var breakdownEl = document.getElementById('results-passage-breakdown');
+    if (breakdownEl && isVisible(breakdownEl)) {
+      details.push('Chi tiết từng phần:\n' + cleanText(breakdownEl.innerText, 800));
+    }
+
+    // Dictation blanks (nếu học viên đang làm bài điền khuyết / chép chính tả)
+    var dictInputs = document.querySelectorAll('.dt-blank-input, .dictation-input, input[data-blank-index], #dt-sent-textarea');
+    var dictFilled = [];
+    for (var d = 0; d < dictInputs.length; d++) {
+      var v = cleanText(dictInputs[d].value, 150);
+      if (v) dictFilled.push(v);
+    }
+    var isDictationMode = dictFilled.length > 0;
+    if (isDictationMode) {
+      details.push('Nội dung học viên đã chép (' + dictFilled.length + ' mục):\n' + dictFilled.slice(0, 40).join(' | '));
+    }
+
+    // Tóm tắt đáp án đã chọn nếu có (trắc nghiệm)
+    var checkedRadios = document.querySelectorAll('input[type="radio"]:checked');
+    if (checkedRadios.length >= 3 && !isDictationMode) {
+      var ansList = [];
+      for (var r = 0; r < Math.min(checkedRadios.length, 45); r++) {
+        var nm = checkedRadios[r].name || ('Q' + (r + 1));
+        ansList.push(nm + ':' + checkedRadios[r].value);
+      }
+      details.push('Đáp án đã chọn (' + checkedRadios.length + ' câu): ' + ansList.join(', '));
+    }
+
+    var topic = detectCurrentContent() || SITE_NAME;
+    var workDetail = details.join('\n\n') || ('Kết quả đạt được: ' + res);
+    var sig = simpleHash('quiz|' + topic + '|' + res + '|' + workDetail.slice(0, 120));
+    if (sentSubmissionHashes[sig]) return;
+    sentSubmissionHashes[sig] = true;
+
+    var subSkill = isDictationMode
+      ? 'LISTENING - CHÉP CHÍNH TẢ'
+      : (skill === 'LISTENING' ? 'LISTENING - TRẮC NGHIỆM' : skill);
+
+    var subId = 'res_' + sessionState.sessionId + '_' + simpleHash(topic + '|' + subSkill);
+    sendSubmissionPayload({
+      submissionId: subId,
+      skillType: subSkill,
+      topic: topic,
+      result: res,
+      workText: workDetail
+    }, useBeacon);
+  }
+
+  // ==========================================================================
+  // 5. QUẢN LÝ PHIÊN HỌC & GỬI DỮ LIỆU TRUY CẬP
   // ==========================================================================
 
   function loadOrCreateSession(identity) {
@@ -689,9 +902,7 @@
     var clean = cleanText(item, 100);
     if (!clean || isGenericLabel(clean)) return false;
     var norm = stripTones(clean);
-    var exists = sessionState.contentHistory.some(function (x) {
-      return stripTones(x) === norm;
-    });
+    var exists = sessionState.contentHistory.some(function (x) { return stripTones(x) === norm; });
     if (!exists) {
       sessionState.contentHistory.push(clean);
       if (sessionState.contentHistory.length > 10) {
@@ -720,13 +931,14 @@
     return true;
   }
 
-  function buildPayload() {
+  function buildAccessPayload() {
     if (!sessionState || isMarkedTeacherSession()) return null;
     if (isTeacherAccount(sessionState.studentName, sessionState.classCode)) return null;
     var contentStr = sessionState.customContent ||
       (sessionState.contentHistory.length ? sessionState.contentHistory.join(' → ') : 'Đang truy cập trang web');
 
     return {
+      action: 'access',
       sessionId: sessionState.sessionId,
       studentName: sessionState.studentName,
       classCode: sessionState.classCode || 'Chưa rõ',
@@ -742,21 +954,12 @@
 
   function sendToSheet(force, useBeacon) {
     if (!sessionState || isMarkedTeacherSession()) return;
-    var payload = buildPayload();
+    var payload = buildAccessPayload();
     if (!payload || !payload.studentName) return;
 
-    var sig = [
-      payload.sessionId,
-      payload.studentName,
-      payload.classCode,
-      payload.content,
-      payload.result
-    ].join('|');
-
+    var sig = [payload.sessionId, payload.studentName, payload.classCode, payload.content, payload.result].join('|');
     var durationDelta = payload.durationSec - lastSentDuration;
-    if (!force && sig === lastSentSignature && durationDelta < 15) {
-      return;
-    }
+    if (!force && sig === lastSentSignature && durationDelta < 15) return;
 
     lastSentSignature = sig;
     lastSentDuration = payload.durationSec;
@@ -766,8 +969,7 @@
     try {
       if (useBeacon && navigator.sendBeacon) {
         var blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
-        var sent = navigator.sendBeacon(ENDPOINT_URL, blob);
-        if (sent) return;
+        if (navigator.sendBeacon(ENDPOINT_URL, blob)) return;
       }
       fetch(ENDPOINT_URL, {
         method: 'POST',
@@ -798,7 +1000,359 @@
   }
 
   // ==========================================================================
-  // 5. VÒNG LẶP THEO DÕI (TICK 1 GIÂY + QUÉT NỘI DUNG/KẾT QUẢ + FLUSH)
+  // 6. MỤC "👩‍🏫 QUẢN LÝ HỌC VIÊN" NGAY TRONG TỪNG WEB (CHỈ DÀNH CHO GIÁO VIÊN)
+  // ==========================================================================
+
+  var tmState = {
+    days: 7,
+    classCode: 'ALL',
+    search: '',
+    activeTab: 'students', // 'students' | 'submissions'
+    loading: false,
+    data: null
+  };
+
+  function injectTeacherManagerStyles() {
+    if (document.getElementById('vsm-teacher-styles')) return;
+    var style = document.createElement('style');
+    style.id = 'vsm-teacher-styles';
+    style.textContent = [
+      '#vsm-fab-btn{position:fixed;left:18px;bottom:18px;z-index:999980;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:none;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(79,70,229,0.38);transition:transform .2s,box-shadow .2s;}',
+      '#vsm-fab-btn:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(79,70,229,0.48);}',
+      '#vsm-teacher-modal{position:fixed;inset:0;z-index:999990;background:rgba(15,23,42,0.62);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;}',
+      '#vsm-teacher-modal.open{display:flex;}',
+      '.vsm-dialog{width:100%;max-width:1120px;max-height:90vh;background:#ffffff;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,0.32);display:flex;flex-direction:column;overflow:hidden;}',
+      '.vsm-head{padding:16px 22px;background:linear-gradient(135deg,#1e3a8a,#4f46e5);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;}',
+      '.vsm-head h2{margin:0;font-size:17px;font-weight:800;letter-spacing:.02em;color:#fff;text-transform:uppercase;}',
+      '.vsm-head-sub{font-size:12px;opacity:.88;margin-top:3px;}',
+      '.vsm-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}',
+      '.vsm-btn{border:none;border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;transition:opacity .15s;}',
+      '.vsm-btn:hover{opacity:.9;}',
+      '.vsm-btn-light{background:rgba(255,255,255,0.18);color:#fff;}',
+      '.vsm-btn-green{background:#10b981;color:#fff;}',
+      '.vsm-btn-close{background:rgba(255,255,255,0.2);color:#fff;width:32px;height:32px;justify-content:center;padding:0;font-size:16px;}',
+      '.vsm-body{padding:18px 22px;overflow-y:auto;flex:1;background:#f8fafc;}',
+      '.vsm-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}',
+      '.vsm-kpi{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;}',
+      '.vsm-kpi small{display:block;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:4px;}',
+      '.vsm-kpi strong{font-size:20px;font-weight:800;color:#0f172a;}',
+      '.vsm-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:14px;}',
+      '.vsm-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1;}',
+      '.vsm-filters select,.vsm-filters input{height:35px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;color:#0f172a;outline:none;}',
+      '.vsm-filters input{min-width:190px;flex:1;max-width:280px;}',
+      '.vsm-tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}',
+      '.vsm-tab{padding:8px 16px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:13px;font-weight:700;cursor:pointer;}',
+      '.vsm-tab.active{background:#4f46e5;color:#fff;border-color:#4f46e5;}',
+      '.vsm-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;}',
+      '.vsm-table-wrap{overflow-x:auto;}',
+      '.vsm-table{width:100%;border-collapse:collapse;font-size:13px;}',
+      '.vsm-table th{background:#f1f5f9;color:#334155;font-size:11.5px;font-weight:800;text-transform:uppercase;padding:10px 12px;text-align:left;border-bottom:1px solid #e2e8f0;white-space:nowrap;}',
+      '.vsm-table td{padding:10px 12px;border-bottom:1px solid #e2e8f0;vertical-align:top;color:#0f172a;}',
+      '.vsm-table tr:hover td{background:#f8fafc;}',
+      '.vsm-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;}',
+      '.vsm-badge-cls{background:#e0e7ff;color:#3730a3;}',
+      '.vsm-badge-good{background:#d1fae5;color:#065f46;}',
+      '.vsm-badge-low{background:#fef3c7;color:#92400e;}',
+      '.vsm-badge-none{background:#fee2e2;color:#991b1b;}',
+      '.vsm-sub-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:12px;}',
+      '.vsm-sub-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px;}',
+      '.vsm-sub-work{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.6;white-space:pre-wrap;max-height:220px;overflow-y:auto;color:#1e293b;margin-top:8px;}',
+      '.vsm-audio-box{margin-top:10px;display:flex;flex-direction:column;gap:8px;}',
+      '.vsm-audio-row{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:10px 12px;}',
+      '.vsm-audio-iframe{width:100%;height:68px;border:none;border-radius:8px;margin-top:6px;background:#fff;}',
+      '@media(max-width:768px){.vsm-kpis{grid-template-columns:repeat(2,1fr);}}'
+    ].join('\n');
+    document.head.appendChild(style);
+  }
+
+  function mountTeacherManagerButton() {
+    if (teacherUiMounted || !document.body) return;
+    teacherUiMounted = true;
+    injectTeacherManagerStyles();
+
+    var fab = document.createElement('button');
+    fab.id = 'vsm-fab-btn';
+    fab.type = 'button';
+    fab.innerHTML = '<span>👩‍🏫</span><span>Quản Lý Học Viên</span>';
+    fab.title = 'Mở bảng Quản Lý Học Viên của trang web ' + SITE_NAME + ' (Chỉ dành cho Giáo viên)';
+    fab.addEventListener('click', openTeacherManagerModal);
+    document.body.appendChild(fab);
+
+    var modal = document.createElement('div');
+    modal.id = 'vsm-teacher-modal';
+    modal.innerHTML =
+      '<div class="vsm-dialog">' +
+        '<div class="vsm-head">' +
+          '<div>' +
+            '<h2>👩‍🏫 QUẢN LÝ HỌC VIÊN — ' + escHtml(SITE_NAME) + '</h2>' +
+            '<div class="vsm-head-sub" id="vsm-head-sub">Xem lịch sử truy cập, bài làm, kết quả và bản ghi âm ngay trên trang web này</div>' +
+          '</div>' +
+          '<div class="vsm-head-actions">' +
+            '<a class="vsm-btn vsm-btn-green" id="vsm-open-site-sheet" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">📊 Sheet web này</a>' +
+            '<a class="vsm-btn vsm-btn-light" id="vsm-open-master-sheet" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">📑 Sheet Tổng</a>' +
+            '<button type="button" class="vsm-btn vsm-btn-light" id="vsm-refresh-btn">🔄 Làm mới</button>' +
+            '<button type="button" class="vsm-btn vsm-btn-close" id="vsm-close-btn">✕</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="vsm-body">' +
+          '<div class="vsm-kpis">' +
+            '<div class="vsm-kpi"><small>Đã vào web này</small><strong id="vsm-k-active">—</strong></div>' +
+            '<div class="vsm-kpi"><small>Tổng thời gian</small><strong id="vsm-k-time" style="color:#4f46e5;">—</strong></div>' +
+            '<div class="vsm-kpi"><small>Bài làm / Ghi âm</small><strong id="vsm-k-subs" style="color:#059669;">—</strong></div>' +
+            '<div class="vsm-kpi"><small>Chưa vào web này</small><strong id="vsm-k-none" style="color:#dc2626;">—</strong></div>' +
+          '</div>' +
+          '<div class="vsm-toolbar">' +
+            '<div class="vsm-filters">' +
+              '<select id="vsm-filter-class"><option value="ALL">Tất cả các lớp</option></select>' +
+              '<select id="vsm-filter-days">' +
+                '<option value="7" selected>7 ngày qua (Tuần qua)</option>' +
+                '<option value="14">14 ngày qua</option>' +
+                '<option value="30">30 ngày qua</option>' +
+                '<option value="1">Hôm nay</option>' +
+                '<option value="0">Tất cả thời gian</option>' +
+              '</select>' +
+              '<input type="text" id="vsm-search-input" placeholder="Tìm họ tên học viên / nội dung...">' +
+            '</div>' +
+          '</div>' +
+          '<div class="vsm-tabs">' +
+            '<button type="button" class="vsm-tab active" data-vsm-tab="students">👥 Truy cập theo Học viên</button>' +
+            '<button type="button" class="vsm-tab" data-vsm-tab="submissions">📝 Bài làm, Kết quả &amp; Ghi âm</button>' +
+          '</div>' +
+          '<div id="vsm-content-area"></div>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+
+    modal.querySelector('#vsm-close-btn').addEventListener('click', function () { modal.classList.remove('open'); });
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('open'); });
+    modal.querySelector('#vsm-refresh-btn').addEventListener('click', fetchSiteManageData);
+
+    modal.querySelector('#vsm-filter-days').addEventListener('change', function (e) {
+      tmState.days = parseInt(e.target.value, 10);
+      if (isNaN(tmState.days)) tmState.days = 7;
+      fetchSiteManageData();
+    });
+    modal.querySelector('#vsm-filter-class').addEventListener('change', function (e) {
+      tmState.classCode = e.target.value || 'ALL';
+      renderTeacherManagerContent();
+    });
+    modal.querySelector('#vsm-search-input').addEventListener('input', function (e) {
+      tmState.search = e.target.value || '';
+      renderTeacherManagerContent();
+    });
+    modal.querySelectorAll('[data-vsm-tab]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        tmState.activeTab = btn.getAttribute('data-vsm-tab');
+        modal.querySelectorAll('[data-vsm-tab]').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        renderTeacherManagerContent();
+      });
+    });
+  }
+
+  function unmountTeacherManagerButton() {
+    if (!teacherUiMounted) return;
+    teacherUiMounted = false;
+    var fab = document.getElementById('vsm-fab-btn');
+    var modal = document.getElementById('vsm-teacher-modal');
+    if (fab && fab.parentNode) fab.parentNode.removeChild(fab);
+    if (modal && modal.parentNode) modal.parentNode.removeChild(modal);
+  }
+
+  function openTeacherManagerModal() {
+    var modal = document.getElementById('vsm-teacher-modal');
+    if (!modal) return;
+    modal.classList.add('open');
+    fetchSiteManageData();
+  }
+
+  function fetchViaJsonp(url) {
+    return new Promise(function (resolve, reject) {
+      var cbName = '__vsmCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+      var sc = document.createElement('script');
+      var done = false;
+      function cleanup() {
+        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+        if (sc.parentNode) sc.parentNode.removeChild(sc);
+      }
+      var timer = setTimeout(function () {
+        if (!done) { done = true; cleanup(); reject(new Error('Hết thời gian tải dữ liệu Google Sheet.')); }
+      }, 20000);
+      window[cbName] = function (d) {
+        if (!done) { done = true; clearTimeout(timer); cleanup(); resolve(d); }
+      };
+      sc.onerror = function () {
+        if (!done) { done = true; clearTimeout(timer); cleanup(); reject(new Error('Lỗi kết nối tới Google Sheet.')); }
+      };
+      sc.src = url + '&callback=' + encodeURIComponent(cbName);
+      document.head.appendChild(sc);
+    });
+  }
+
+  function fetchSiteManageData() {
+    var area = document.getElementById('vsm-content-area');
+    if (area) area.innerHTML = '<div class="vsm-sub-card" style="text-align:center;color:#475569;padding:28px;">⏳ Đang tải dữ liệu truy cập &amp; bài làm của trang <strong>' + escHtml(SITE_NAME) + '</strong>...</div>';
+
+    var url = ENDPOINT_URL +
+      '?action=site_manage' +
+      '&siteId=' + encodeURIComponent(SITE_ID) +
+      '&siteName=' + encodeURIComponent(SITE_NAME) +
+      '&days=' + encodeURIComponent(tmState.days) +
+      '&classCode=ALL' +
+      '&key=' + encodeURIComponent(TEACHER_API_KEY) +
+      '&_t=' + Date.now();
+
+    fetch(url, { method: 'GET', redirect: 'follow' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .catch(function () { return fetchViaJsonp(url); })
+      .then(function (payload) {
+        if (!payload || !payload.ok || !Array.isArray(payload.students)) {
+          if (area) {
+            area.innerHTML = '<div class="vsm-sub-card" style="border-color:#f59e0b;background:#fffbeb;color:#92400e;">' +
+              '<strong>⚠️ Google Apps Script chưa cập nhật bản v3.0.</strong><br>' +
+              'Cô hãy dán mã <code>GOOGLE_SHEET_ACCESS_LOGGER.gs</code> bản <strong>v3.0</strong> vào Apps Script và chọn <em>Triển khai → Quản lý các bản triển khai → Chỉnh sửa → Phiên bản mới → Triển khai</em> để kích hoạt mục Quản lý Học viên &amp; Lưu bài làm/ghi âm nhé!</div>';
+          }
+          return;
+        }
+        tmState.data = payload;
+
+        // Cập nhật link mở Sheet riêng & Sheet Tổng
+        var siteSheetBtn = document.getElementById('vsm-open-site-sheet');
+        if (siteSheetBtn) {
+          if (payload.siteSheetUrl) { siteSheetBtn.href = payload.siteSheetUrl; siteSheetBtn.style.display = 'inline-flex'; }
+          else siteSheetBtn.style.display = 'none';
+        }
+        var masterSheetBtn = document.getElementById('vsm-open-master-sheet');
+        if (masterSheetBtn && payload.masterSheetUrl) {
+          masterSheetBtn.href = payload.masterSheetUrl;
+          masterSheetBtn.style.display = 'inline-flex';
+        }
+
+        var subEl = document.getElementById('vsm-head-sub');
+        if (subEl) subEl.textContent = 'Cập nhật lúc: ' + (payload.generatedAt || '') + ' · Dữ liệu đồng bộ trực tiếp từ Google Sheet';
+
+        // Điền dropdown lớp
+        var clsSel = document.getElementById('vsm-filter-class');
+        if (clsSel) {
+          var prev = tmState.classCode;
+          var opts = ['<option value="ALL">Tất cả các lớp</option>'];
+          (payload.classes || []).forEach(function (c) {
+            opts.push('<option value="' + escHtml(c) + '">Lớp ' + escHtml(c) + '</option>');
+          });
+          clsSel.innerHTML = opts.join('');
+          clsSel.value = (prev !== 'ALL' && (payload.classes || []).indexOf(prev) !== -1) ? prev : 'ALL';
+          tmState.classCode = clsSel.value;
+        }
+
+        renderTeacherManagerContent();
+      })
+      .catch(function (err) {
+        if (area) area.innerHTML = '<div class="vsm-sub-card" style="color:#b91c1c;background:#fef2f2;">⚠️ Lỗi tải dữ liệu: ' + escHtml(err && err.message ? err.message : err) + '</div>';
+      });
+  }
+
+  function renderTeacherManagerContent() {
+    if (!tmState.data) return;
+    var q = stripTones(tmState.search);
+    var classStudents = (tmState.data.students || []).filter(function (st) {
+      return tmState.classCode === 'ALL' || st.classCode === tmState.classCode;
+    });
+    var filteredStudents = classStudents.filter(function (st) {
+      if (!q) return true;
+      return stripTones(st.studentName + ' ' + st.classCode + ' ' + st.latestContent + ' ' + st.latestResult).indexOf(q) !== -1;
+    });
+
+    var filteredSubs = (tmState.data.submissions || []).filter(function (sb) {
+      if (tmState.classCode !== 'ALL' && sb.classCode !== tmState.classCode) return false;
+      if (!q) return true;
+      return stripTones(sb.studentName + ' ' + sb.classCode + ' ' + sb.topic + ' ' + sb.result + ' ' + sb.workText).indexOf(q) !== -1;
+    });
+
+    // Cập nhật KPI
+    var activeCount = classStudents.filter(function (s) { return s.sessions > 0; }).length;
+    var totalMins = Math.round(classStudents.reduce(function (a, s) { return a + (Number(s.totalMinutes) || 0); }, 0) * 10) / 10;
+    var setT = function (id, txt) { var e = document.getElementById(id); if (e) e.textContent = txt; };
+    setT('vsm-k-active', activeCount + ' / ' + classStudents.length);
+    setT('vsm-k-time', totalMins >= 60 ? (Math.floor(totalMins / 60) + 'g ' + Math.round(totalMins % 60) + 'p') : (totalMins + ' phút'));
+    setT('vsm-k-subs', filteredSubs.length + ' bài');
+    setT('vsm-k-none', (classStudents.length - activeCount) + ' bạn');
+
+    var area = document.getElementById('vsm-content-area');
+    if (!area) return;
+
+    if (tmState.activeTab === 'students') {
+      if (!filteredStudents.length) {
+        area.innerHTML = '<div class="vsm-sub-card" style="text-align:center;color:#64748b;">Không có học viên nào khớp bộ lọc.</div>';
+        return;
+      }
+      var rowsHtml = filteredStudents.map(function (st) {
+        var bCls = st.status === 'good' ? 'vsm-badge-good' : (st.status === 'low' ? 'vsm-badge-low' : 'vsm-badge-none');
+        return '<tr>' +
+          '<td><strong>' + escHtml(st.studentName) + '</strong><br><span class="vsm-badge vsm-badge-cls">' + escHtml(st.classCode) + '</span></td>' +
+          '<td style="white-space:nowrap;"><strong>' + st.sessions + ' buổi</strong><br><span style="font-size:11.5px;color:#64748b;">' + st.activeDays + ' ngày</span></td>' +
+          '<td style="white-space:nowrap;"><strong>' + escHtml(st.totalTimeText) + '</strong></td>' +
+          '<td style="white-space:nowrap;"><strong>' + (st.submissionCount || 0) + ' bài</strong></td>' +
+          '<td style="max-width:290px;">' + (st.latestResult ? '<div style="color:#059669;font-weight:700;margin-bottom:2px;">' + escHtml(st.latestResult) + '</div>' : '') + '<span style="font-size:12px;color:#475569;">' + escHtml(st.latestContent || '—') + '</span></td>' +
+          '<td style="white-space:nowrap;font-size:12px;color:#64748b;">' + escHtml(st.latestSeen) + '</td>' +
+          '<td><span class="vsm-badge ' + bCls + '">' + escHtml(st.statusLabel) + '</span></td>' +
+        '</tr>';
+      }).join('');
+
+      area.innerHTML =
+        '<div class="vsm-card"><div class="vsm-table-wrap"><table class="vsm-table">' +
+          '<thead><tr><th>Học viên</th><th>Số buổi</th><th>Thời gian</th><th>Bài nộp</th><th>Nội dung &amp; Kết quả gần nhất</th><th>Truy cập cuối</th><th>Đánh giá</th></tr></thead>' +
+          '<tbody>' + rowsHtml + '</tbody>' +
+        '</table></div></div>';
+    } else {
+      if (!filteredSubs.length) {
+        area.innerHTML = '<div class="vsm-sub-card" style="text-align:center;color:#64748b;padding:28px;">Chưa có bài làm / kết quả / bản ghi âm nào được nộp trên trang <strong>' + escHtml(SITE_NAME) + '</strong> trong khoảng thời gian đã chọn.</div>';
+        return;
+      }
+
+      area.innerHTML = filteredSubs.map(function (sb) {
+        var audioHtml = '';
+        if (sb.audioLinks && sb.audioLinks.length) {
+          audioHtml = '<div class="vsm-audio-box">' + sb.audioLinks.map(function (al) {
+            return '<div class="vsm-audio-row">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                '<strong style="color:#5b21b6;font-size:13px;">🎙️ ' + escHtml(al.label) + '</strong>' +
+                '<div style="display:flex;gap:8px;">' +
+                  '<a class="vsm-btn vsm-btn-green" style="padding:4px 10px;font-size:11.5px;" href="' + escHtml(al.viewUrl) + '" target="_blank" rel="noopener noreferrer">Mở Google Drive</a>' +
+                  '<a class="vsm-btn" style="padding:4px 10px;font-size:11.5px;background:#4f46e5;color:#fff;" href="' + escHtml(al.downloadUrl) + '" target="_blank" rel="noopener noreferrer">Tải về</a>' +
+                '</div>' +
+              '</div>' +
+              '<iframe class="vsm-audio-iframe" src="' + escHtml(al.previewUrl) + '" allow="autoplay"></iframe>' +
+            '</div>';
+          }).join('') + '</div>';
+        }
+
+        var workHtml = sb.workText
+          ? '<div class="vsm-sub-work">' + escHtml(sb.workText) + '</div>'
+          : '';
+
+        return '<div class="vsm-sub-card">' +
+          '<div class="vsm-sub-top">' +
+            '<div>' +
+              '<strong style="font-size:14.5px;color:#0f172a;">' + escHtml(sb.studentName) + '</strong> ' +
+              '<span class="vsm-badge vsm-badge-cls">' + escHtml(sb.classCode) + '</span> ' +
+              '<span class="vsm-badge" style="background:#f1f5f9;color:#334155;">' + escHtml(sb.skillType) + '</span>' +
+              '<div style="font-size:12.5px;color:#475569;margin-top:4px;">📌 <strong>Đề / Bài:</strong> ' + escHtml(sb.topic) + '</div>' +
+            '</div>' +
+            '<div style="text-align:right;">' +
+              '<div style="font-size:12px;color:#64748b;">🕒 ' + escHtml(sb.time) + '</div>' +
+              (sb.result ? '<div style="margin-top:4px;font-size:13px;font-weight:800;color:#059669;">🎯 ' + escHtml(sb.result) + '</div>' : '') +
+            '</div>' +
+          '</div>' +
+          workHtml +
+          audioHtml +
+        '</div>';
+      }).join('');
+    }
+  }
+
+  // ==========================================================================
+  // 7. VÒNG LẶP CHÍNH (TICK 1 GIÂY + BẮT BÀI LÀM + SỰ KIỆN)
   // ==========================================================================
 
   var tickCount = 0;
@@ -831,11 +1385,19 @@
     if (tickCount % 4 === 0 && isActiveTab) {
       var contentChanged = recordContentItem(detectCurrentContent());
       var resultChanged = recordResultItem(detectCurrentResult());
+      scanAndUploadSpeakingAudios();
       if (resultChanged) {
+        captureQuizAndDictationResult(false);
+        captureWritingWork(false);
         scheduleFlush(2000);
       } else if (contentChanged && (now - lastSentAt) > 12000) {
         scheduleFlush(3500);
       }
+    }
+
+    // Tự động sao lưu bài viết Writing định kỳ mỗi 30 giây nếu học viên đã viết >= 25 từ
+    if (tickCount % 30 === 0 && isActiveTab) {
+      captureWritingWork(false);
     }
 
     if ((now - lastSentAt) >= HEARTBEAT_INTERVAL_MS) {
@@ -851,14 +1413,19 @@
     window.addEventListener(evt, markActivity, { passive: true, capture: true });
   });
 
-  // Bắt nhanh thông tin khi học viên/giáo viên nhập & bấm đăng nhập / nộp bài
   document.addEventListener('input', function () {
     captureLoginInputsFromDOM();
   }, true);
 
-  document.addEventListener('click', function () {
+  document.addEventListener('click', function (e) {
     markActivity();
     captureLoginInputsFromDOM();
+
+    // Nếu học viên bấm nút Nộp bài / Chấm điểm / Hoàn thành / Kiểm tra -> quét bắt bài làm ngay sau 1.2s
+    var targetBtn = e.target && e.target.closest ? e.target.closest('button, a, .btn') : null;
+    var btnTxt = targetBtn ? stripTones(targetBtn.textContent || '') : '';
+    var isSubmitClick = /nop bai|submit|cham diem|cham bai|kiem tra|hoan thanh|ket thuc|xem ket qua|luu bai|finish|check/.test(btnTxt);
+
     setTimeout(function () {
       var id = detectStudentIdentity();
       if (id && !sessionState) {
@@ -868,16 +1435,26 @@
       } else if (sessionState) {
         var cChanged = recordContentItem(detectCurrentContent());
         var rChanged = recordResultItem(detectCurrentResult());
-        if (rChanged) scheduleFlush(1800);
-        else if (cChanged && (Date.now() - lastSentAt) > 10000) scheduleFlush(3000);
+        scanAndUploadSpeakingAudios();
+        if (isSubmitClick || rChanged) {
+          captureWritingWork(false);
+          captureQuizAndDictationResult(false);
+          scheduleFlush(1800);
+        } else if (cChanged && (Date.now() - lastSentAt) > 10000) {
+          scheduleFlush(3000);
+        }
       }
-    }, 600);
+    }, isSubmitClick ? 1200 : 600);
   }, true);
 
   document.addEventListener('submit', function () {
     markActivity();
     captureLoginInputsFromDOM();
-    setTimeout(onTick, 500);
+    setTimeout(function () {
+      onTick();
+      captureWritingWork(false);
+      captureQuizAndDictationResult(false);
+    }, 800);
   }, true);
 
   document.addEventListener('visibilitychange', function () {
@@ -885,6 +1462,8 @@
       if (sessionState && !isMarkedTeacherSession()) {
         recordContentItem(detectCurrentContent());
         recordResultItem(detectCurrentResult());
+        captureWritingWork(true);
+        captureQuizAndDictationResult(true);
         persistSession();
         sendToSheet(true, true);
       }
@@ -897,6 +1476,8 @@
     if (sessionState && !isMarkedTeacherSession()) {
       recordContentItem(detectCurrentContent());
       recordResultItem(detectCurrentResult());
+      captureWritingWork(true);
+      captureQuizAndDictationResult(true);
       persistSession();
       sendToSheet(true, true);
     }
@@ -916,9 +1497,7 @@
         var id = detectStudentIdentity();
         if (id) loadOrCreateSession(id);
       }
-      if (sessionState && recordContentItem(text)) {
-        scheduleFlush(2500);
-      }
+      if (sessionState && recordContentItem(text)) scheduleFlush(2500);
     },
     setResult: function (text) {
       if (isMarkedTeacherSession()) return;
@@ -926,10 +1505,17 @@
         var id = detectStudentIdentity();
         if (id) loadOrCreateSession(id);
       }
-      if (sessionState && recordResultItem(text)) {
-        scheduleFlush(1500);
-      }
+      if (sessionState && recordResultItem(text)) scheduleFlush(1500);
     },
+    submitWork: function (opts) {
+      if (isMarkedTeacherSession()) return;
+      if (!sessionState) {
+        var id = detectStudentIdentity();
+        if (id) loadOrCreateSession(id);
+      }
+      if (sessionState && opts) sendSubmissionPayload(opts, false);
+    },
+    openTeacherManager: openTeacherManagerModal,
     flush: function () {
       sendToSheet(true, false);
     }
