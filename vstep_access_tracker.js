@@ -1,11 +1,13 @@
 /**
  * ============================================================================
- * VSTEP UNIFIED ACCESS TRACKER (English with Miss Nguyet)
+ * VSTEP UNIFIED ACCESS TRACKER v1.1 (English with Miss Nguyet)
  * Ghi nhận Lịch sử truy cập chi tiết về Google Sheet Tổng & File Sheet riêng
  * của từng web: Họ tên, Lớp, Thời gian bắt đầu, Thời gian sử dụng thực tế,
  * Nội dung học, Kết quả (nếu có), Thiết bị.
- * - Chạy độc lập ở chế độ nền, không ảnh hưởng các bản theo dõi cũ.
- * - Tự động bỏ qua tài khoản Giáo viên (PTMN / GV).
+ * - Tách biệt key lưu trữ theo từng trang web (chống lẫn localStorage giữa
+ *   các trang dùng chung tên miền github.io).
+ * - Chặn tuyệt đối tài khoản Giáo viên (PTMN / GV) & không ghi khi màn hình
+ *   đăng nhập còn đang mở.
  * ============================================================================
  */
 (function () {
@@ -15,7 +17,6 @@
 
   var ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbyV8efK2p2EuHl24OVW3njDJfAl12OOsArvvxgXVX0du1aM1_EbmtkUrkac9d9uZLmL/exec';
 
-  // Đọc cấu hình site từ thẻ <script data-site-id="..." data-site-name="...">
   var currentScript = document.currentScript;
   if (!currentScript) {
     var scripts = document.querySelectorAll('script[src*="vstep_access_tracker"]');
@@ -27,10 +28,12 @@
   var SITE_NAME = (currentScript && currentScript.getAttribute('data-site-name')) ||
     (document.title ? document.title.split('-')[0].trim() : SITE_ID);
 
-  var SESSION_STORAGE_KEY = 'vstep_unified_access_v1_' + SITE_ID;
-  var SESSION_IDLE_RESET_MS = 30 * 60 * 1000; // 30 phút không dùng -> tạo phiên mới
-  var ACTIVE_IDLE_THRESHOLD_MS = 3 * 60 * 1000; // 3 phút không tương tác -> tạm dừng đếm giây
-  var HEARTBEAT_INTERVAL_MS = 45 * 1000; // Gửi cập nhật mỗi 45 giây nếu có thay đổi
+  var SESSION_STORAGE_KEY = 'vstep_unified_access_v2_' + SITE_ID;
+  var TEACHER_FLAG_KEY = 'vstep_unified_teacher_flag_' + SITE_ID;
+  var TAB_LOGIN_CACHE_KEY = 'vstep_unified_login_cache_' + SITE_ID;
+  var SESSION_IDLE_RESET_MS = 30 * 60 * 1000;
+  var ACTIVE_IDLE_THRESHOLD_MS = 3 * 60 * 1000;
+  var HEARTBEAT_INTERVAL_MS = 45 * 1000;
 
   var lastUserActivityAt = Date.now();
   var lastSentSignature = '';
@@ -38,6 +41,39 @@
   var lastSentAt = 0;
   var pendingFlushTimer = null;
   var sessionState = null;
+
+  // Bản đồ key localStorage riêng của TỪNG trang web (tránh đọc nhầm key của web khác trên cùng domain github.io)
+  var SITE_LOCAL_KEYS = {
+    'vstepmocktests': ['pair:vstep_student_name|vstep_student_class'],
+    'vstepspeakingmocktests': ['pair:vstep_student_name|vstep_student_class'],
+    'vstepwritingmocktests': ['pair:vstep_student_name|vstep_student_class'],
+    'vstepreadingmocktests': ['pair:vstep_student_name|vstep_student_class'],
+    'vsteplisteningmocktests': ['pair:vstep_student_name|vstep_student_class', 'json:vstep_user_session'],
+    'vstepwritingpractice-b1': [], // dùng sessionStorage current_user_name/class
+    'vstepwritingpractice-b2': [], // dùng sessionStorage current_user_name/class
+    'vstepwritingtask1practice': ['json:letter_student_profile'],
+    'vstepwritingtask1practice-b1': ['json:letter_student_profile'],
+    'vstepwritingtask1practice-b2': ['json:letter_student_profile'],
+    'vstepwritingtask2b1': ['json:vstep_student_info'],
+    'vstepwritingtask2b2': ['json:vstep_b2_student_info', 'pair:vstep_b2_student_name|vstep_b2_student_class'],
+    'vstepwritingtask1b1': ['pair:vstep_student_name|vstep_student_class'],
+    'vstepwritingtask1b2': ['json:vstep_b2_student_info', 'pair:vstep_student_name|vstep_student_class'],
+    'vstepspeakingpart1b1': [],
+    'speakingpart2b1': ['pair:vstep_sp2_name|vstep_sp2_class'],
+    'speakingpart3b1': ['pair:vstep_student_name|vstep_student_class'],
+    'vstepspeakingpart1b2': [],
+    'speakingpart2b2': ['pair:vstep_sp2_b2_name|vstep_sp2_b2_class'],
+    'speakingpart3b2': ['pair:vstep_sp3_b2_name|vstep_sp3_b2_class'],
+    'vstepreadingskills': ['pair:vstep_student_name|vstep_student_class'],
+    'vstepbasicwriting': ['pair:studentName|studentClass', 'json:studentInfo'],
+    'gettingtoknoweachother': [],
+    'listeningpartpractice': [],
+    'vsteplistening': ['pair:vstep_student_name|vstep_student_class'],
+    'luyennghechongdiec': ['pair:vstep_student_name|vstep_student_class'],
+    'luyennghetangcuong': ['pair:vstep_student_name|vstep_student_class'],
+    'sentencewritingpractice': ['json:miss_nguyet_sentence_prefs_v2'],
+    'pronunciation': ['pair:miss_nguyet_student_name|']
+  };
 
   // ==========================================================================
   // 1. TIỆN ÍCH CHUNG
@@ -87,11 +123,18 @@
 
   function isTeacherAccount(name, classCode) {
     var c = normalizeClassCode(classCode);
-    if (c === 'GV') return true;
+    if (c === 'GV' || c === 'TEACHER' || c === 'ADMIN' || c === 'PTMN') return true;
     var n = stripTones(name);
     if (!n) return false;
-    if (/^(ptmn|gv|co nguyet|pham thi minh nguyet|giao vien|teacher|miss nguyet)$/.test(n)) return true;
-    if (n.indexOf('ptmn') !== -1 || n.indexOf('co nguyet') !== -1 || n.indexOf('giao vien') !== -1 || n.indexOf('miss nguyet') !== -1) return true;
+    if (/^(ptmn|gv|co nguyet|pham thi minh nguyet|giao vien|teacher|miss nguyet|ms nguyet|admin)$/.test(n)) return true;
+    if (
+      n.indexOf('ptmn') !== -1 ||
+      n.indexOf('co nguyet') !== -1 ||
+      n.indexOf('miss nguyet') !== -1 ||
+      n.indexOf('ms nguyet') !== -1 ||
+      n.indexOf('giao vien') !== -1 ||
+      n.indexOf('teacher') !== -1
+    ) return true;
     return false;
   }
 
@@ -128,6 +171,14 @@
     try { return store.getItem(key); } catch (_) { return null; }
   }
 
+  function safeStorageSet(store, key, val) {
+    try { store.setItem(key, val); } catch (_) {}
+  }
+
+  function safeStorageRemove(store, key) {
+    try { store.removeItem(key); } catch (_) {}
+  }
+
   function safeJsonParse(raw) {
     if (!raw || typeof raw !== 'string') return null;
     try { return JSON.parse(raw); } catch (_) { return null; }
@@ -138,7 +189,6 @@
     var cls = normalizeClassCode(rawClass);
 
     if (name && !cls) {
-      // Dạng "Nguyễn Văn A - CB210" hoặc "Nguyễn Văn A (CB210)" hoặc "Nguyễn Văn A | CB210"
       var mDash = name.match(/^(.+?)\s*[-|–—]\s*((?:LỚP|LOP)?\s*[A-Z]{1,4}\d{2,4}|GV|B1|B2)\s*$/i);
       if (mDash) {
         name = cleanText(mDash[1], 100);
@@ -151,7 +201,6 @@
         }
       }
     } else if (name && cls) {
-      // Xóa hậu tố "- CB210" nếu đã có class riêng
       var suffixRe = new RegExp('\\s*[-|–—(]\\s*' + cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\)?$', 'i');
       name = cleanText(name.replace(suffixRe, ''), 100);
     }
@@ -159,164 +208,244 @@
     return { name: name, classCode: cls };
   }
 
-  // ==========================================================================
-  // 2. TỰ ĐỘNG NHẬN DIỆN HỌ TÊN & LỚP HỌC VIÊN TRÊN MỌI TRANG WEB
-  // ==========================================================================
+  function isVisible(el) {
+    if (!el || el.nodeType !== 1) return false;
+    var st = window.getComputedStyle(el);
+    if (!st || st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
+    var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+    if (rect && rect.width === 0 && rect.height === 0) return false;
+    return true;
+  }
 
-  var cachedLoginInput = { name: '', classCode: '' };
-
-  function detectStudentIdentity() {
-    var name = '';
-    var cls = '';
-
-    // 1. VstepAuth API (Speaking Mock Tests, v.v.)
-    try {
-      if (window.VstepAuth && typeof window.VstepAuth.getStudentInfo === 'function') {
-        var authInfo = window.VstepAuth.getStudentInfo();
-        if (authInfo && authInfo.name) {
-          name = authInfo.name;
-          cls = authInfo.classCode || authInfo.className || '';
-        }
-      }
-    } catch (_) {}
-
-    // 2. Các key lưu dạng JSON profile trong sessionStorage & localStorage
-    if (!name || !cls) {
-      var jsonKeys = [
-        'vstep_student_info',
-        'vstep_b2_student_info',
-        'letter_student_profile',
-        'vstep_letters_b2_auth_v2',
-        'vstep_b2_letter_auth_v1',
-        'vstep_b2_auth',
-        'studentInfo',
-        'vstep_user_session',
-        'vstep_sentence_active_session_v1',
-        'miss_nguyet_sentence_prefs_v2'
-      ];
-      var stores = [sessionStorage, localStorage];
-      for (var s = 0; s < stores.length && (!name || !cls); s++) {
-        for (var i = 0; i < jsonKeys.length && (!name || !cls); i++) {
-          var obj = safeJsonParse(safeStorageGet(stores[s], jsonKeys[i]));
-          if (obj && typeof obj === 'object') {
-            var nCand = obj.fullName || obj.name || obj.studentName || obj.lastLoginName || obj.displayName || '';
-            var cCand = obj.className || obj.classCode || obj.studentClass || obj.lastLoginClass || obj.class || '';
-            if (!name && nCand && !isPlaceholderName(nCand)) name = nCand;
-            if (!cls && cCand) cls = cCand;
-          }
-        }
-      }
-    }
-
-    // 3. Các key chuỗi lẻ (ưu tiên sessionStorage trước, sau đó localStorage)
-    var nameKeys = [
-      'unlocked_student_name',
-      'vstep_student_name',
-      'current_user_name',
-      'vstep_b2_student_name',
-      'vstep_sp2_name',
-      'vstep_sp2_b2_name',
-      'vstep_sp3_b2_name',
-      'studentName',
-      'student_name',
-      'miss_nguyet_student_name'
+  // Kiểm tra xem màn hình / hộp thoại đăng nhập có đang che màn hình không
+  function isLoginModalCurrentlyOpen() {
+    var modalSelectors = [
+      '#lock-screen.active',
+      '#vstep-login-overlay',
+      '#login-overlay',
+      '#login-modal',
+      '#auth-modal',
+      '#welcome-modal',
+      '#student-modal',
+      '#studentModalOverlay.active',
+      '#studentModalOverlay.show',
+      '.lock-screen-overlay',
+      '.vstep-auth-overlay',
+      '#login-screen'
     ];
-    var classKeys = [
-      'unlocked_student_class',
-      'vstep_student_class',
-      'current_user_class',
-      'vstep_b2_student_class',
-      'vstep_sp2_class',
-      'vstep_sp2_b2_class',
-      'vstep_sp3_b2_class',
-      'studentClass',
-      'student_class'
-    ];
-    var bothStores = [sessionStorage, localStorage];
-
-    if (!name) {
-      for (var sn = 0; sn < bothStores.length && !name; sn++) {
-        for (var kn = 0; kn < nameKeys.length && !name; kn++) {
-          var v = safeStorageGet(bothStores[sn], nameKeys[kn]);
-          if (v && !isPlaceholderName(v)) name = v;
+    for (var i = 0; i < modalSelectors.length; i++) {
+      var el = document.querySelector(modalSelectors[i]);
+      if (el && isVisible(el)) {
+        // Phải thực sự chứa ô input đăng nhập bên trong mới coi là modal đăng nhập đang mở
+        if (el.querySelector('input[type="text"], input[type="password"]')) {
+          return true;
         }
       }
     }
-    if (!cls) {
-      for (var sc = 0; sc < bothStores.length && !cls; sc++) {
-        for (var kc = 0; kc < classKeys.length && !cls; kc++) {
-          var vc = safeStorageGet(bothStores[sc], classKeys[kc]);
-          if (vc && cleanText(vc)) cls = vc;
-        }
-      }
+    return false;
+  }
+
+  // ==========================================================================
+  // 2. NHẬN DIỆN HỌ TÊN & LỚP THEO TỪNG SITE (CHỐNG LẪN LOCALSTORAGE & CHẶN GV)
+  // ==========================================================================
+
+  var cachedLoginInput = safeJsonParse(safeStorageGet(sessionStorage, TAB_LOGIN_CACHE_KEY)) || { name: '', classCode: '' };
+
+  function markTeacherSession(isTeacher) {
+    if (isTeacher) {
+      safeStorageSet(sessionStorage, TEACHER_FLAG_KEY, '1');
+      sessionState = null;
+    } else {
+      safeStorageRemove(sessionStorage, TEACHER_FLAG_KEY);
     }
+  }
 
-    // 4. Fallback từ form đăng nhập vừa nhập
-    if (!name && cachedLoginInput.name) name = cachedLoginInput.name;
-    if (!cls && cachedLoginInput.classCode) cls = cachedLoginInput.classCode;
+  function isMarkedTeacherSession() {
+    return safeStorageGet(sessionStorage, TEACHER_FLAG_KEY) === '1';
+  }
 
-    // 5. Fallback từ badge/tên học viên hiển thị trên giao diện (nếu không còn modal login mở)
-    if (!name) {
-      var badgeSelectors = [
-        '#display-student-name', '#student-display-name', '#user-name-display',
-        '#display-name', '#header-student-name', '.student-name-badge'
-      ];
-      for (var b = 0; b < badgeSelectors.length; b++) {
-        var el = document.querySelector(badgeSelectors[b]);
-        if (el && isVisible(el)) {
-          var txt = cleanText(el.textContent, 80);
-          if (txt && !isPlaceholderName(txt)) {
-            name = txt;
-            break;
-          }
-        }
+  function readSpecFromStore(store, spec) {
+    if (spec.indexOf('json:') === 0) {
+      var obj = safeJsonParse(safeStorageGet(store, spec.slice(5)));
+      if (obj && typeof obj === 'object') {
+        var n = obj.fullName || obj.name || obj.studentName || obj.lastLoginName || obj.displayName || '';
+        var c = obj.className || obj.classCode || obj.studentClass || obj.lastLoginClass || obj.class || '';
+        if (n || c) return splitNameAndClass(n, c);
       }
+      return null;
     }
-
-    var parsed = splitNameAndClass(name, cls);
-    if (!parsed.name || isPlaceholderName(parsed.name)) return null;
-    if (isTeacherAccount(parsed.name, parsed.classCode)) return null;
-
-    return parsed;
+    if (spec.indexOf('pair:') === 0) {
+      var parts = spec.slice(5).split('|');
+      var nVal = parts[0] ? safeStorageGet(store, parts[0]) : '';
+      var cVal = parts[1] ? safeStorageGet(store, parts[1]) : '';
+      if (nVal || cVal) return splitNameAndClass(nVal, cVal);
+      return null;
+    }
+    return null;
   }
 
   function captureLoginInputsFromDOM() {
     var nameInputs = [
-      '#lock-student-name', '#vstep-input-name', '#student-name-input',
-      '#student-name', '#login-name', '#input-student-name', '#auth-name', '#user-name'
+      '#lock-student-name', '#vstep-input-name', '#student-name-input', '#modalStudentNameInput',
+      '#student-name', '#login-name', '#input-student-name', '#auth-name', '#user-name',
+      '#nameInput', '#studentName', '#inputName',
+      'input[placeholder*="họ và tên" i]', 'input[placeholder*="ho va ten" i]'
     ];
     var classInputs = [
-      '#lock-student-class', '#vstep-input-class', '#student-class-input',
-      '#student-class', '#login-class', '#input-student-class', '#auth-class', '#user-class'
+      '#lock-student-class', '#vstep-input-class', '#student-class-input', '#modalStudentClassInput',
+      '#student-class', '#login-class', '#input-student-class', '#auth-class', '#user-class',
+      '#classInput', '#studentClass', '#inputClass',
+      'input[placeholder*="mã lớp" i]', 'input[placeholder*="ma lop" i]', 'input[placeholder*="lớp học" i]'
     ];
+
+    var foundName = '';
+    var foundClass = '';
+
     for (var i = 0; i < nameInputs.length; i++) {
       var el = document.querySelector(nameInputs[i]);
-      if (el && el.value && !isPlaceholderName(el.value)) {
-        cachedLoginInput.name = el.value.trim();
+      if (el && typeof el.value === 'string' && el.value.trim()) {
+        foundName = el.value.trim();
         break;
       }
     }
     for (var j = 0; j < classInputs.length; j++) {
       var cel = document.querySelector(classInputs[j]);
-      if (cel && cel.value && cel.value.trim()) {
-        cachedLoginInput.classCode = cel.value.trim();
+      if (cel && typeof cel.value === 'string' && cel.value.trim()) {
+        foundClass = cel.value.trim();
         break;
       }
     }
+
+    if (foundName || foundClass) {
+      if (isTeacherAccount(foundName, foundClass)) {
+        cachedLoginInput = { name: foundName, classCode: foundClass };
+        safeStorageSet(sessionStorage, TAB_LOGIN_CACHE_KEY, JSON.stringify(cachedLoginInput));
+        markTeacherSession(true);
+        return;
+      }
+      if (foundName && !isPlaceholderName(foundName)) {
+        cachedLoginInput = { name: foundName, classCode: foundClass };
+        safeStorageSet(sessionStorage, TAB_LOGIN_CACHE_KEY, JSON.stringify(cachedLoginInput));
+        markTeacherSession(false);
+      }
+    }
+  }
+
+  function detectStudentIdentity() {
+    // 0. Nếu trang đang bật chế độ giáo viên hoặc tab này đã đăng nhập bằng PTMN / GV -> DỪNG NGAY!
+    if (document.body && document.body.classList.contains('teacher-mode')) {
+      markTeacherSession(true);
+      return null;
+    }
+    if (isMarkedTeacherSession()) {
+      return null;
+    }
+
+    // Không ghi dữ liệu khi modal đăng nhập vẫn đang mở che màn hình
+    if (isLoginModalCurrentlyOpen()) {
+      return null;
+    }
+
+    // 1. Kiểm tra VstepAuth API trước tiên (Speaking Mock Tests, v.v.)
+    try {
+      if (window.VstepAuth && typeof window.VstepAuth.getStudentInfo === 'function') {
+        var authInfo = window.VstepAuth.getStudentInfo();
+        if (authInfo && (authInfo.name || authInfo.classCode)) {
+          if (
+            (typeof window.VstepAuth.isTeacher === 'function' && window.VstepAuth.isTeacher(authInfo.name, authInfo.classCode)) ||
+            isTeacherAccount(authInfo.name, authInfo.classCode)
+          ) {
+            markTeacherSession(true);
+            return null;
+          }
+          var authParsed = splitNameAndClass(authInfo.name, authInfo.classCode || authInfo.className || '');
+          if (authParsed.name && !isPlaceholderName(authParsed.name)) {
+            return authParsed;
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 2. Kiểm tra thông tin vừa đăng nhập trực tiếp trên tab hiện tại
+    if (cachedLoginInput && (cachedLoginInput.name || cachedLoginInput.classCode)) {
+      if (isTeacherAccount(cachedLoginInput.name, cachedLoginInput.classCode)) {
+        markTeacherSession(true);
+        return null;
+      }
+      var cachedParsed = splitNameAndClass(cachedLoginInput.name, cachedLoginInput.classCode);
+      if (cachedParsed.name && !isPlaceholderName(cachedParsed.name)) {
+        return cachedParsed;
+      }
+    }
+
+    // 3. Kiểm tra sessionStorage (chỉ thuộc riêng tab hiện tại — ưu tiên tuyệt đối trước localStorage!)
+    var sessionSpecs = [
+      'pair:unlocked_student_name|unlocked_student_class',
+      'pair:current_user_name|current_user_class',
+      'pair:vstep_student_name|vstep_student_class',
+      'pair:vstep_b2_student_name|vstep_b2_student_class',
+      'pair:studentName|studentClass',
+      'json:vstep_sentence_active_session_v1',
+      'json:vstep_user_session',
+      'json:vstep_letters_b2_auth_v2',
+      'json:vstep_b2_letter_auth_v1',
+      'json:vstep_b2_auth'
+    ];
+    for (var ss = 0; ss < sessionSpecs.length; ss++) {
+      var sCand = readSpecFromStore(sessionStorage, sessionSpecs[ss]);
+      if (!sCand) continue;
+      if (isTeacherAccount(sCand.name, sCand.classCode)) {
+        markTeacherSession(true);
+        return null;
+      }
+      if (sCand.name && !isPlaceholderName(sCand.name)) {
+        return sCand;
+      }
+    }
+
+    // 4. Kiểm tra badge tên học viên đang hiển thị thực tế trên giao diện trang hiện tại
+    var badgeSelectors = [
+      '#display-student-name', '#student-display-name', '#user-name-display',
+      '#display-name', '#header-student-name', '.student-name-badge', '#profile-name-display'
+    ];
+    for (var b = 0; b < badgeSelectors.length; b++) {
+      var el = document.querySelector(badgeSelectors[b]);
+      if (el && isVisible(el)) {
+        var btxt = cleanText(el.textContent, 80);
+        if (isTeacherAccount(btxt, '')) {
+          markTeacherSession(true);
+          return null;
+        }
+        var bParsed = splitNameAndClass(btxt, '');
+        if (bParsed.name && !isPlaceholderName(bParsed.name)) {
+          return bParsed;
+        }
+      }
+    }
+
+    // 5. CHỈ đọc đúng key localStorage thuộc riêng SITE_ID hiện tại (KHÔNG đọc key của web khác!)
+    var localSpecs = Object.prototype.hasOwnProperty.call(SITE_LOCAL_KEYS, SITE_ID)
+      ? SITE_LOCAL_KEYS[SITE_ID]
+      : ['pair:vstep_student_name|vstep_student_class'];
+
+    for (var ls = 0; ls < localSpecs.length; ls++) {
+      var lCand = readSpecFromStore(localStorage, localSpecs[ls]);
+      if (!lCand) continue;
+      if (isTeacherAccount(lCand.name, lCand.classCode)) {
+        markTeacherSession(true);
+        return null;
+      }
+      if (lCand.name && !isPlaceholderName(lCand.name)) {
+        return lCand;
+      }
+    }
+
+    return null;
   }
 
   // ==========================================================================
   // 3. TỰ ĐỘNG NHẬN DIỆN NỘI DUNG HỌC & KẾT QUẢ (NẾU CÓ)
   // ==========================================================================
-
-  function isVisible(el) {
-    if (!el || el.nodeType !== 1) return false;
-    if (el.offsetParent === null) {
-      var st = window.getComputedStyle(el);
-      if (!st || st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return false;
-    }
-    return true;
-  }
 
   function isGenericLabel(text) {
     var n = stripTones(text);
@@ -337,7 +466,6 @@
   function detectCurrentContent() {
     var parts = [];
 
-    // A. Nhận diện theo tên file trang con (VD: test05-index.html, Listening Test 02)
     try {
       var decodedPath = decodeURIComponent(location.pathname || '');
       var mTest = decodedPath.match(/test\s*0*(\d+)/i);
@@ -346,7 +474,6 @@
       }
     } catch (_) {}
 
-    // B. Nhận diện mục đang active trên sidebar / tab / danh sách bài học
     var activeSelectors = [
       '.sidebar .active',
       '.nav-item.active',
@@ -370,10 +497,8 @@
       for (var k = 0; k < els.length; k++) {
         var el = els[k];
         if (!isVisible(el)) continue;
-        // Bỏ qua nếu nằm trong modal đăng nhập
         if (el.closest && el.closest('#login-modal, #auth-modal, #welcome-modal, .lock-screen-overlay, .login-overlay')) continue;
         var txt = cleanText(el.innerText || el.textContent, 80);
-        // Bỏ các số đếm nhỏ kiểu "0/15" ở cuối nếu quá nhiễu
         txt = txt.replace(/\s*\(\d+\/\d+\)\s*$/, '').trim();
         var norm = stripTones(txt);
         if (txt && txt.length >= 2 && !isGenericLabel(txt) && !seenNorm[norm]) {
@@ -385,7 +510,6 @@
       if (parts.length >= 3) break;
     }
 
-    // C. Nhận diện tiêu đề bài học / đề bài đang hiển thị chính
     var titleSelectors = [
       '#practice-title',
       '#topic-title',
@@ -410,7 +534,6 @@
       var ttxt = cleanText(tel.innerText || tel.textContent, 90);
       var tnorm = stripTones(ttxt);
       if (ttxt && !isGenericLabel(ttxt) && !seenNorm[tnorm]) {
-        // Không lặp nếu đã chứa trong parts
         var dup = parts.some(function (p) { return stripTones(p).indexOf(tnorm) !== -1 || tnorm.indexOf(stripTones(p)) !== -1; });
         if (!dup) {
           seenNorm[tnorm] = true;
@@ -455,7 +578,6 @@
       }
     }
 
-    // 1. Khung điểm số phổ biến (Listening / Reading / TOEIC / Grammar / Mock Tests / AI Grader)
     var scoreSelectors = [
       '#score-container',
       '#score-display',
@@ -485,7 +607,6 @@
         if (!isVisible(el)) continue;
         var txt = cleanText(el.innerText || el.textContent, 140);
         if (!txt) continue;
-        // Chỉ lấy khi thực sự chứa số liệu điểm / phần trăm / phân số / band
         if (/(\d+(?:[.,]\d+)?\s*\/\s*\d+|\d+\s*%|band\s*[abc]\d|điểm|score|\b[0-9](?:[.,][05])?\b)/i.test(txt)) {
           addFinding(txt);
           if (findings.length >= 2) break;
@@ -494,7 +615,6 @@
       if (findings.length >= 2) break;
     }
 
-    // 2. Đề thi Speaking Mock Test đã tới màn hình Review / Hoàn thành
     var reviewView = document.getElementById('view-review');
     if (reviewView && reviewView.classList.contains('active')) {
       var recCount = 0;
@@ -509,7 +629,6 @@
       }
     }
 
-    // 3. Đếm số từ bài viết (Writing Practice / Essays / Letters / Mock Tests) nếu >= 30 từ
     var wordCountSelectors = ['#word-count', '#task1-word-count', '#task2-word-count', '.word-count-value', '.word-counter'];
     for (var w = 0; w < wordCountSelectors.length; w++) {
       var wel = document.querySelector(wordCountSelectors[w]);
@@ -562,9 +681,7 @@
 
   function persistSession() {
     if (!sessionState) return;
-    try {
-      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionState));
-    } catch (_) {}
+    safeStorageSet(sessionStorage, SESSION_STORAGE_KEY, JSON.stringify(sessionState));
   }
 
   function recordContentItem(item) {
@@ -590,7 +707,6 @@
     if (!sessionState || !resText) return false;
     var clean = cleanText(resText, 300);
     if (!clean || clean === sessionState.result) return false;
-    // Tránh ghi đè kết quả có điểm bằng dòng chỉ đếm từ
     if (sessionState.result && /\/\d+|điểm|band|%/i.test(sessionState.result) && !/\/\d+|điểm|band|%/i.test(clean)) {
       if (sessionState.result.indexOf(clean) === -1) {
         sessionState.result = cleanText(sessionState.result + ' | ' + clean, 500);
@@ -605,7 +721,8 @@
   }
 
   function buildPayload() {
-    if (!sessionState) return null;
+    if (!sessionState || isMarkedTeacherSession()) return null;
+    if (isTeacherAccount(sessionState.studentName, sessionState.classCode)) return null;
     var contentStr = sessionState.customContent ||
       (sessionState.contentHistory.length ? sessionState.contentHistory.join(' → ') : 'Đang truy cập trang web');
 
@@ -624,7 +741,7 @@
   }
 
   function sendToSheet(force, useBeacon) {
-    if (!sessionState) return;
+    if (!sessionState || isMarkedTeacherSession()) return;
     var payload = buildPayload();
     if (!payload || !payload.studentName) return;
 
@@ -711,19 +828,16 @@
       if (tickCount % 5 === 0) persistSession();
     }
 
-    // Quét nội dung học & kết quả mỗi 4 giây
     if (tickCount % 4 === 0 && isActiveTab) {
       var contentChanged = recordContentItem(detectCurrentContent());
       var resultChanged = recordResultItem(detectCurrentResult());
       if (resultChanged) {
-        // Có điểm/kết quả mới -> đẩy lên Sheet sớm để không bị sót
         scheduleFlush(2000);
       } else if (contentChanged && (now - lastSentAt) > 12000) {
         scheduleFlush(3500);
       }
     }
 
-    // Heartbeat định kỳ mỗi 45 giây
     if ((now - lastSentAt) >= HEARTBEAT_INTERVAL_MS) {
       sendToSheet(false, false);
     }
@@ -737,7 +851,11 @@
     window.addEventListener(evt, markActivity, { passive: true, capture: true });
   });
 
-  // Bắt nhanh thông tin khi học viên bấm nút đăng nhập / nộp bài
+  // Bắt nhanh thông tin khi học viên/giáo viên nhập & bấm đăng nhập / nộp bài
+  document.addEventListener('input', function () {
+    captureLoginInputsFromDOM();
+  }, true);
+
   document.addEventListener('click', function () {
     markActivity();
     captureLoginInputsFromDOM();
@@ -762,10 +880,9 @@
     setTimeout(onTick, 500);
   }, true);
 
-  // Khi học viên chuyển tab / ẩn trang / đóng trình duyệt -> lưu ngay bằng sendBeacon
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') {
-      if (sessionState) {
+      if (sessionState && !isMarkedTeacherSession()) {
         recordContentItem(detectCurrentContent());
         recordResultItem(detectCurrentResult());
         persistSession();
@@ -777,7 +894,7 @@
   });
 
   window.addEventListener('pagehide', function () {
-    if (sessionState) {
+    if (sessionState && !isMarkedTeacherSession()) {
       recordContentItem(detectCurrentContent());
       recordResultItem(detectCurrentResult());
       persistSession();
@@ -785,7 +902,6 @@
     }
   });
 
-  // Khởi động vòng lặp 1 giây
   setInterval(onTick, 1000);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () { setTimeout(onTick, 1200); });
@@ -793,9 +909,9 @@
     setTimeout(onTick, 1200);
   }
 
-  // API công khai cho các web cần ghi chủ động (tùy chọn)
   window.VstepAccessTracker = {
     setContent: function (text) {
+      if (isMarkedTeacherSession()) return;
       if (!sessionState) {
         var id = detectStudentIdentity();
         if (id) loadOrCreateSession(id);
@@ -805,6 +921,7 @@
       }
     },
     setResult: function (text) {
+      if (isMarkedTeacherSession()) return;
       if (!sessionState) {
         var id = detectStudentIdentity();
         if (id) loadOrCreateSession(id);
