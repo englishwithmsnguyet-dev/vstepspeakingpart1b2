@@ -307,9 +307,13 @@
 
   function isLoginModalCurrentlyOpen() {
     var modalSelectors = [
+      '#access-gateway',
+      '#loginOverlay',
+      '#vstep-level-lock-overlay',
       '#lock-screen.active',
       '#vstep-login-overlay',
       '#login-overlay',
+      '.login-overlay',
       '#login-modal',
       '#auth-modal',
       '#welcome-modal',
@@ -341,6 +345,7 @@
     if (isTeacher) {
       safeStorageSet(sessionStorage, TEACHER_FLAG_KEY, '1');
       sessionState = null;
+      teardownLiveRealtime();
       mountTeacherManagerButton();
     } else {
       safeStorageRemove(sessionStorage, TEACHER_FLAG_KEY);
@@ -1716,6 +1721,7 @@
       setTimeout(backfillLocalHistoryOnce, 4500);
       scheduleFlush(1800);
       ensureLiveRealtimeStarted();
+      syncLivePresence(true);
       return;
     }
 
