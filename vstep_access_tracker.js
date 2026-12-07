@@ -561,7 +561,7 @@
     } catch (_) {}
 
     var activeSelectors = [
-      '.sidebar .active', '.nav-item.active', '.topic-item.active', '.lesson-item.active',
+      '.step-tab.active', '.sidebar .active', '.nav-item.active', '.topic-item.active', '.lesson-item.active',
       '.test-item.active', '.practice-item.active', '.unit-item.active', '.menu-item.active',
       '.tab-btn.active', '.skill-tab.active', '.part-tab.active', '.timeline-step.active',
       '.step-btn.active', '[aria-current="page"]'
@@ -585,6 +585,7 @@
     }
 
     var titleSelectors = [
+      '#workspace-topic-title', '#workspace-step-status-tag', '#page-header-title',
       '#practice-title', '#topic-title', '#lesson-title', '#current-topic-title',
       '#test-title', '#exam-title', '#passage-title', '#part-title',
       '.topic-header h2', '.lesson-header h1', '.lesson-header h2',
@@ -1807,6 +1808,7 @@
   document.addEventListener('click', function (e) {
     markActivity();
     captureLoginInputsFromDOM();
+    recordLiveClickAction(e);
 
     // Nếu học viên bấm nút Nộp bài / Chấm điểm / Hoàn thành / Kiểm tra -> quét bắt bài làm ngay sau 1.2s
     var targetBtn = e.target && e.target.closest ? e.target.closest('button, a, .btn') : null;
@@ -1850,6 +1852,7 @@
       if (sessionState && !isMarkedTeacherSession()) {
         liveTabSwitchCount++;
         liveLastAwayAt = Date.now();
+        pushLiveAction('⚠️ Rời khỏi tab làm bài (lần ' + liveTabSwitchCount + ')');
         recordContentItem(detectCurrentContent());
         recordResultItem(detectCurrentResult());
         captureWritingWork(true);
@@ -1862,6 +1865,7 @@
     } else {
       markActivity();
       if (sessionState && !isMarkedTeacherSession()) {
+        pushLiveAction('↩️ Quay lại trang học');
         syncLivePresence(true);
         if (liveTeacherWatching) broadcastLiveWorkSnapshot(true);
       }
@@ -2315,6 +2319,87 @@
   var liveRecordingStartedAt = 0;
   var liveAudioBroadcastedBlobs = {};
   var liveRecentAudioClips = []; // cache tối đa 2 bản thu mới nhất (<= 1.5MB) để gửi lại nếu cô bật LIVE sau
+  var liveRecentActions = []; // Nhật ký 8 thao tác LIVE gần nhất (click, mở đề, chuyển bước, cuộn, ghi âm...)
+  var liveLastScrollLogAt = 0;
+  var liveLastTypeActionAt = 0;
+
+  function formatShortTimeVN() {
+    try {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).format(new Date());
+    } catch (_) {
+      var d = new Date();
+      var p = function (n) { return String(n).padStart(2, '0'); };
+      return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+    }
+  }
+
+  function pushLiveAction(text) {
+    if (!sessionState || isMarkedTeacherSession()) return;
+    var clean = cleanText(text, 110);
+    if (!clean) return;
+    var now = Date.now();
+    if (liveRecentActions.length && liveRecentActions[0].text === clean && (now - liveRecentActions[0].ts) < 5000) {
+      return;
+    }
+    liveRecentActions.unshift({ time: formatShortTimeVN(), text: clean, ts: now });
+    if (liveRecentActions.length > 8) liveRecentActions = liveRecentActions.slice(0, 8);
+  }
+
+  function recordLiveClickAction(e) {
+    if (!sessionState || isMarkedTeacherSession()) return;
+    try {
+      var t = e && e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('#vsm-teacher-modal, #vsm-live-drawer, #vsm-teacher-dock, #access-gateway, #loginOverlay')) return;
+      var clickable = t.closest('button, a, .step-tab, .topic-card, .nav-item, .tab-btn, .filter-pill-btn, .vocab-card, .flashcard, .option-btn, .choice-btn, label, [role="button"], [onclick]');
+      if (!clickable) return;
+      var raw = cleanText(clickable.getAttribute('aria-label') || clickable.innerText || clickable.textContent || clickable.title || '', 72);
+      if (!raw || raw.length < 2) return;
+      pushLiveAction('🖱️ Bấm: "' + raw + '"');
+      if (liveTeacherWatching) scheduleLiveWorkBroadcast(false);
+    } catch (_) {}
+  }
+
+  window.addEventListener('scroll', function () {
+    if (!sessionState || isMarkedTeacherSession()) return;
+    var now = Date.now();
+    if ((now - liveLastScrollLogAt) < 9000) return;
+    liveLastScrollLogAt = now;
+    try {
+      var docH = Math.max(1, (document.documentElement.scrollHeight || document.body.scrollHeight || 1) - window.innerHeight);
+      var pct = Math.min(100, Math.max(0, Math.round((window.scrollY / docH) * 100)));
+      if (pct >= 10) {
+        pushLiveAction('📜 Đang cuộn đọc trang (' + pct + '%)');
+        if (liveTeacherWatching) scheduleLiveWorkBroadcast(false);
+      }
+    } catch (_) {}
+  }, { passive: true });
+
+  function detectCurrentLiveStep() {
+    var stepEl = document.getElementById('workspace-step-status-tag');
+    if (stepEl && isVisible(stepEl)) {
+      var st = cleanText(stepEl.innerText || stepEl.textContent, 80);
+      if (st) return st;
+    }
+    var activeStep = document.querySelector('.step-tab.active, .part-tab.active, .skill-tab.active, .timeline-step.active, .tab-btn.active');
+    if (activeStep && isVisible(activeStep)) {
+      var asTxt = cleanText(activeStep.innerText || activeStep.textContent, 80);
+      if (asTxt) return asTxt;
+    }
+    var wsScreen = document.getElementById('screen-workspace');
+    var catScreen = document.getElementById('screen-category');
+    var dashScreen = document.getElementById('screen-dashboard');
+    if (dashScreen && isVisible(dashScreen)) return 'Đang ở trang chủ / xem hướng dẫn';
+    if (catScreen && isVisible(catScreen)) {
+      var ph = document.getElementById('page-header-title');
+      return 'Đang duyệt danh sách đề' + (ph && isVisible(ph) ? (': ' + cleanText(ph.textContent, 50)) : '');
+    }
+    if (wsScreen && isVisible(wsScreen)) return 'Đang trong phòng làm bài';
+    return '';
+  }
 
   // Quan sát không xâm lấn MediaRecorder để nhận biết CHÍNH XÁC 100% lúc học viên đang ghi âm Speaking
   (function installSafeMediaRecorderObserver() {
@@ -2719,6 +2804,10 @@
       speakingStatus: snap.speakingStatus,
       recordingStartedAt: snap.recordingStartedAt || 0,
       recordedAudioCount: snap.recordedAudioCount,
+      currentStep: cleanText(detectCurrentLiveStep(), 90),
+      mediaPlaying: isAnyMediaActive(),
+      lastActivityAt: lastUserActivityAt,
+      lastAction: liveRecentActions.length ? liveRecentActions[0].text : '',
       preview: cleanText(snap.preview, 160),
       updatedAt: now
     };
@@ -2777,11 +2866,19 @@
         speakingStatus: snap.speakingStatus,
         recordingStartedAt: snap.recordingStartedAt || 0,
         recordedAudioCount: snap.recordedAudioCount,
+        currentStep: meta.currentStep,
+        mediaPlaying: meta.mediaPlaying,
+        lastActivityAt: meta.lastActivityAt,
+        lastAction: meta.lastAction,
+        recentActions: liveRecentActions.slice(0, 6),
         updatedAt: Date.now()
       };
 
       var sig = simpleHash(JSON.stringify({
         c: fullPayload.content,
+        cs: fullPayload.currentStep,
+        la: fullPayload.lastAction,
+        mp: fullPayload.mediaPlaying,
         r: fullPayload.result,
         tv: fullPayload.tabVisible,
         ts: fullPayload.tabSwitchCount,
@@ -2831,6 +2928,10 @@
     if (!isWorkField) return;
 
     liveLastTypingAt = Date.now();
+    if ((liveLastTypingAt - liveLastTypeActionAt) > 12000) {
+      liveLastTypeActionAt = liveLastTypingAt;
+      pushLiveAction('✍️ Đang gõ vào: ' + getLiveFieldLabel(target, 0));
+    }
     if (liveTeacherWatching) {
       scheduleLiveWorkBroadcast(false);
     }
@@ -3317,13 +3418,40 @@
       quizHtml += '<div style="margin-top:8px;padding:7px 10px;border-radius:8px;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;font-size:12.5px;font-weight:700;">🎯 ' + escHtml(st.result) + '</div>';
     }
 
+    var activityHtml = '';
+    var idleSec = st.lastActivityAt ? Math.max(0, Math.floor((now - st.lastActivityAt) / 1000)) : 0;
+    var stepLine = st.currentStep
+      ? '<div style="font-size:12px;font-weight:800;color:#4338ca;margin-bottom:4px;">📍 Đang ở: ' + escHtml(st.currentStep) + '</div>'
+      : '';
+    var mediaLine = st.mediaPlaying
+      ? '<div style="font-size:12px;font-weight:800;color:#0284c7;margin-bottom:4px;">🔊 Đang nghe audio / phát âm trên trang</div>'
+      : '';
+    var idleLine = (!isTyping && !isRecording && !st.mediaPlaying && !isAway && idleSec >= 45)
+      ? '<div style="font-size:12px;font-weight:700;color:#b45309;margin-bottom:4px;">💤 Đứng yên ' + formatSiteLiveDur(idleSec) + ' chưa chạm chuột/phím</div>'
+      : '';
+    var acts = Array.isArray(st.recentActions) ? st.recentActions : (st.lastAction ? [{ time: '', text: st.lastAction }] : []);
+    var actListHtml = acts.length
+      ? '<div style="display:flex;flex-direction:column;gap:3px;margin-top:4px;">' + acts.slice(0, 4).map(function (ac) {
+          return '<div style="font-size:11.8px;color:#334155;">' + (ac.time ? '<span style="color:#64748b;font-variant-numeric:tabular-nums;margin-right:6px;">' + escHtml(ac.time) + '</span>' : '') + escHtml(ac.text) + '</div>';
+        }).join('') + '</div>'
+      : '';
+    if (stepLine || mediaLine || idleLine || actListHtml) {
+      activityHtml = '<div style="margin-top:8px;padding:9px 11px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">' +
+        stepLine + mediaLine + idleLine + actListHtml +
+      '</div>';
+    }
+
     var statusPill = isAway
       ? '<span class="vsm-badge" style="background:#e11d48;color:#fff;">⚠️ ĐANG RỜI TAB!</span>'
       : (isRecording
         ? '<span class="vsm-badge" style="background:#e11d48;color:#fff;">🎙️ ĐANG GHI ÂM</span>'
         : (isTyping
           ? '<span class="vsm-badge vsm-badge-good">✍️ Đang gõ…</span>'
-          : '<span class="vsm-badge vsm-badge-good">● Đang trên trang</span>'));
+          : (st.mediaPlaying
+            ? '<span class="vsm-badge" style="background:#e0f2fe;color:#0369a1;">🔊 Đang nghe</span>'
+            : (idleSec >= 60
+              ? '<span class="vsm-badge vsm-badge-low">💤 Đứng yên ' + formatSiteLiveDur(idleSec) + '</span>'
+              : '<span class="vsm-badge vsm-badge-good">● Đang trên trang</span>'))));
 
     return '<div class="vsm-live-card ' + (isAway || isRecording ? 'away' : (isTyping ? 'typing' : '')) + '">' +
       '<div class="vsm-sub-top">' +
@@ -3339,7 +3467,7 @@
           '<span class="vsm-badge ' + (st.tabSwitchCount > 0 ? 'vsm-badge-none' : '') + '" style="' + (st.tabSwitchCount > 0 ? '' : 'background:#f8fafc;color:#64748b;border:1px solid #e2e8f0;') + '">Rời tab: ' + (st.tabSwitchCount || 0) + '</span>' +
         '</div>' +
       '</div>' +
-      (fieldsHtml + speakingHtml + quizHtml || '<div style="font-size:12.5px;color:#64748b;margin-top:6px;">👀 Học viên đang xem đề / chuẩn bị làm bài…</div>') +
+      (fieldsHtml + speakingHtml + quizHtml + activityHtml || '<div style="font-size:12.5px;color:#64748b;margin-top:6px;">👀 Học viên đang xem đề / chuẩn bị làm bài…</div>') +
     '</div>';
   }
 
