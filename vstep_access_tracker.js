@@ -2746,39 +2746,55 @@
     var totalVisibleBlanks = 0;
     var blankFocused = false;
     function extractQuestionPrompt(el, fallbackNum) {
-      var card = el.closest && el.closest('.quiz-item, .trans-card, .translation-card, .exercise-card, .question-card, .sentence-card, .practice-item');
+      try {
+        if (typeof window.VstepGetLiveAnswerKey === 'function' && el && el.id) {
+          var ak = window.VstepGetLiveAnswerKey(el.id);
+          if (ak && ak.prompt) return cleanText(ak.prompt, 160);
+        }
+      } catch (_) {}
+      var card = el.closest && el.closest('.quiz-item, .trans-card, .trans-card-clean, .translation-card, .exercise-card, .question-card, .sentence-card, .practice-item, .answer-input-section');
       if (card) {
-        var pEl = card.querySelector('p, .question-text, .prompt-text, .vi-text, .trans-vi, .sentence-prompt, h3, h4');
+        var pEl = card.querySelector('.trans-vi-prompt, .trans-prompt-text, p, .question-text, .prompt-text, .vi-text, .trans-vi, .sentence-prompt, h3, h4');
         if (pEl) {
-          var pt = cleanText(pEl.innerText || pEl.textContent, 140);
+          var pt = cleanText(pEl.innerText || pEl.textContent, 160);
           if (pt && pt.length >= 2) return pt;
         }
+      }
+      var globalVi = document.querySelector('#vietnamesePrompt, #viSentenceText, #exercisePromptVi, .vietnamese-sentence, .vi-prompt-text');
+      if (globalVi && isVisible(globalVi)) {
+        var gvt = cleanText(globalVi.innerText || globalVi.textContent, 160);
+        if (gvt && gvt.length >= 2) return gvt;
       }
       return 'Câu ' + fallbackNum;
     }
     function extractQuestionStatus(el) {
-      var card = el.closest && el.closest('.quiz-item, .trans-card, .translation-card, .exercise-card, .question-card, .sentence-card');
+      var card = el.closest && el.closest('.quiz-item, .trans-card, .trans-card-clean, .translation-card, .exercise-card, .question-card, .sentence-card, .answer-input-section');
       if (!card) return '';
-      var exp = card.querySelector('[id*="exp"], [id*="feedback"], .feedback, .result-msg');
+      var exp = card.querySelector('[id*="exp"], [id*="eval-result"], [id*="ans-box"], [id*="answer-"], [id*="feedback"], .feedback, .result-msg');
       if (exp && isVisible(exp)) {
-        var et = cleanText(exp.innerText || exp.textContent, 120);
-        if (/✅|chính xác|xuất sắc|đúng rồi|correct/i.test(et) && !/chưa chính xác/i.test(et)) return 'correct';
+        var et = cleanText(exp.innerText || exp.textContent, 140);
+        if (/✅|chính xác|xuất sắc|đúng rồi|100%|correct/i.test(et) && !/chưa chính xác/i.test(et)) return 'correct';
         if (/❌|chưa chính xác|sai|incorrect/i.test(et)) return 'wrong';
         if (/⚠️|gần đúng|thiếu dấu/i.test(et)) return 'near';
       }
       return '';
     }
 
-    // Cũng đưa các textarea luyện dịch từng câu (#trans-input-...) vào inputItems để hiện inline dưới từng câu
+    // Cũng đưa các textarea luyện dịch từng câu (#trans-input-..., #userTranslationInput, #recitationInput) vào inputItems để hiện inline dưới từng câu
     for (var ti = 0; ti < textareas.length; ti++) {
       var tta = textareas[ti];
       if (isIgnoredWorkInput(tta) || !isVisible(tta)) continue;
-      if (!/trans-input|sent/i.test(tta.id || '')) continue;
+      if (!/trans-input|userTranslationInput|recitationInput|sent/i.test(tta.id || '')) continue;
       var ttv = String(tta.value || '');
       var ttFocused = (activeEl === tta);
       if (ttv.trim() || ttFocused) {
+        var akMeta = null;
+        try {
+          if (typeof window.VstepGetLiveAnswerKey === 'function' && tta.id) akMeta = window.VstepGetLiveAnswerKey(tta.id);
+        } catch (_) {}
         inputItems.push({
           id: tta.id || ('ta_' + ti),
+          key: (akMeta && akMeta.key) || '',
           prompt: extractQuestionPrompt(tta, ti + 1),
           value: ttv.slice(0, 600),
           focused: ttFocused,
@@ -3297,9 +3313,9 @@
     } catch (_) {}
     // Fallback chung: nếu card có khung đáp án mẫu sẵn trong DOM (vd: PHÒNG VIẾT LUẬN Bước 2 / Luyện viết câu)
     if (card) {
-      var ansEl = card.querySelector('.sample-answer, .model-answer, .answer-key, .trans-sample, [data-answer]');
+      var ansEl = card.querySelector('.trans-answer-text, .sample-answer, .model-answer, .answer-key, .trans-sample, [data-answer]');
       if (ansEl) {
-        var raw = ansEl.getAttribute('data-answer') || cleanText(ansEl.textContent, 300);
+        var raw = ansEl.getAttribute('data-answer') || cleanText(ansEl.textContent, 500);
         if (raw) return { answers: [raw], prompt: '' };
       }
     }
@@ -3319,14 +3335,18 @@
     for (var i = 0; i < inputs.length; i++) {
       var el = inputs[i];
       if (isIgnoredWorkInput(el) || !isVisible(el)) continue;
-      var card = el.closest && el.closest('.quiz-item, .trans-card, .translation-card, .exercise-card, .question-card, .sentence-card, .practice-item');
-      // Bỏ qua khung essay lớn 1 ô duy nhất (đã xem ở bảng bên rồi); chỉ gắn inline cho bài tập dạng nhiều câu hỏi
+      var card = el.closest && el.closest('.quiz-item, .trans-card, .trans-card-clean, .translation-card, .exercise-card, .question-card, .sentence-card, .practice-item, .answer-input-section');
+      // Bỏ qua khung essay/letter lớn 1 ô duy nhất (đã xem ở bảng bên rồi); chỉ gắn inline cho bài tập câu hỏi / luyện dịch câu
       if (!card) continue;
       if (seenCards.indexOf(card) !== -1) continue;
       seenCards.push(card);
-      var promptEl = card.querySelector('p, .question-text, .prompt-text, .vi-text, .trans-vi, .sentence-prompt, h3, h4');
-      var promptTxt = promptEl ? cleanText(promptEl.innerText || promptEl.textContent, 140) : '';
-      candidates.push({ el: el, card: card, id: el.id || '', prompt: promptTxt });
+      var akPeek = null;
+      try {
+        if (typeof window.VstepGetLiveAnswerKey === 'function' && el.id) akPeek = window.VstepGetLiveAnswerKey(el.id);
+      } catch (_) {}
+      var promptEl = card.querySelector('.trans-vi-prompt, .trans-prompt-text, p, .question-text, .prompt-text, .vi-text, .trans-vi, .sentence-prompt, h3, h4');
+      var promptTxt = (akPeek && akPeek.prompt) ? cleanText(akPeek.prompt, 160) : (promptEl ? cleanText(promptEl.innerText || promptEl.textContent, 160) : '');
+      candidates.push({ el: el, card: card, id: el.id || '', key: (akPeek && akPeek.key) || '', prompt: promptTxt });
     }
 
     if (!candidates.length) {
@@ -3348,7 +3368,7 @@
       var ansKey = tcSiteLive.showAnswers ? getLiveAnswerKeyForInput(item.el, item.card) : null;
       var normCardPrompt = normLiveAns(item.prompt);
 
-      // Tìm tất cả học viên đang gõ / đã gõ đúng câu hỏi này
+      // Tìm tất cả học viên đang gõ / đã gõ đúng câu hỏi này (ưu tiên khớp key -> khớp prompt để tránh nhầm giữa 2 đề có cùng trans-input-0!)
       var matches = [];
       for (var s = 0; s < thisSiteStudents.length; s++) {
         var st = thisSiteStudents[s];
@@ -3357,12 +3377,18 @@
         for (var j = 0; j < stItems.length; j++) {
           var si = stItems[j];
           if (!si) continue;
+          if (item.key && si.key) {
+            if (si.key === item.key) { found = si; break; }
+            continue;
+          }
+          var normSiPrompt = normLiveAns(si.prompt);
+          if (normCardPrompt && normSiPrompt) {
+            if (normSiPrompt === normCardPrompt) { found = si; break; }
+            continue;
+          }
           if (item.id && si.id && si.id === item.id) {
             found = si;
             break;
-          }
-          if (!found && normCardPrompt && si.prompt && normLiveAns(si.prompt) === normCardPrompt) {
-            found = si;
           }
         }
         if (found) {
