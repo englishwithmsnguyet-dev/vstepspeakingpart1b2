@@ -705,8 +705,14 @@
   // 4. TỰ ĐỘNG BẮT & LƯU BÀI LÀM CHI TIẾT (SPEAKING / WRITING / LISTENING / READING)
   // ==========================================================================
 
+  function isDemoStudentSession() {
+    if (sessionState && String(sessionState.classCode || '').toUpperCase() === 'DEMO') return true;
+    var sso = readPortalSSO();
+    return !!(sso && !sso.isTeacher && (sso.isDemo || String(sso.classCode || '').toUpperCase() === 'DEMO'));
+  }
+
   function sendSubmissionPayload(subData, useBeacon) {
-    if (!sessionState || isMarkedTeacherSession()) return;
+    if (!sessionState || isMarkedTeacherSession() || isDemoStudentSession()) return;
     if (!sessionState.studentName || isTeacherAccount(sessionState.studentName, sessionState.classCode)) return;
 
     var payload = {
@@ -1007,7 +1013,7 @@
   }
 
   function sendToSheet(force, useBeacon) {
-    if (!sessionState || isMarkedTeacherSession()) return;
+    if (!sessionState || isMarkedTeacherSession() || isDemoStudentSession()) return;
     var payload = buildAccessPayload();
     if (!payload || !payload.studentName) return;
 
@@ -1670,7 +1676,7 @@
   // Đồng bộ ngược 1 lần lịch sử bài làm cũ còn lưu trên trình duyệt của học viên
   // CHỈ đọc đúng key lịch sử thuộc riêng SITE_ID hiện tại (tuyệt đối không lẫn bài Luận sang trang Thư / Kỹ năng khác)
   function backfillLocalHistoryOnce() {
-    if (!sessionState || isMarkedTeacherSession()) return;
+    if (!sessionState || isMarkedTeacherSession() || isDemoStudentSession()) return;
     var SITE_HISTORY_KEYS = {
       'vstepwritingpractice-b1': ['writing_history', 'essay_history', 'vstep_essay_history'],
       'vstepwritingpractice-b2': ['writing_history', 'essay_history', 'vstep_essay_history'],
@@ -2100,6 +2106,78 @@
     }
   }
 
+  function mountDemoStudentPill() {
+    if (!document.body || document.getElementById('vstep-demo-student-pill')) return;
+    var el = document.createElement('div');
+    el.id = 'vstep-demo-student-pill';
+    el.innerHTML = '<span>🧪</span><span>Tài khoản Học viên Mẫu (DEMO)</span>';
+    el.title = 'Tài khoản thử nghiệm: hiện trên Mode LIVE, không ghi vào báo cáo Google Sheet học viên thật';
+    el.setAttribute('style', [
+      'position:fixed',
+      'left:14px',
+      'bottom:54px',
+      'z-index:99991',
+      'display:inline-flex',
+      'align-items:center',
+      'gap:6px',
+      'padding:6px 11px',
+      'border-radius:999px',
+      'background:linear-gradient(135deg,#d97706,#f59e0b)',
+      'color:#ffffff',
+      'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif',
+      'font-size:11.5px',
+      'font-weight:800',
+      'box-shadow:0 6px 16px rgba(217,119,6,0.34)',
+      'border:1px solid rgba(255,255,255,0.35)',
+      'pointer-events:none'
+    ].join(';'));
+    document.body.appendChild(el);
+  }
+
+  function unlockLocalSiteGatesForDemo(sso) {
+    if (!sso || !sso.studentName) return;
+    try {
+      sessionStorage.setItem('current_user_name', sso.studentName);
+      sessionStorage.setItem('current_user_class', 'DEMO');
+      sessionStorage.setItem('unlocked_student_name', sso.studentName);
+      sessionStorage.setItem('unlocked_student_class', 'DEMO');
+      sessionStorage.setItem('vstep_student_name', sso.studentName);
+      sessionStorage.setItem('vstep_student_class', 'DEMO');
+    } catch (_) {}
+
+    var gateIds = [
+      'access-gateway', 'loginOverlay', 'vstep-login-overlay', 'login-overlay',
+      'lock-screen', 'login-modal', 'auth-modal', 'student-modal', 'studentModalOverlay',
+      'welcome-modal'
+    ];
+    for (var i = 0; i < gateIds.length; i++) {
+      var g = document.getElementById(gateIds[i]);
+      if (g) {
+        g.classList.remove('active', 'show');
+        g.classList.add('hidden-gateway');
+        g.style.setProperty('display', 'none', 'important');
+      }
+    }
+    var overlayCls = document.querySelectorAll('.lock-screen-overlay, .login-overlay, .vstep-auth-overlay');
+    for (var j = 0; j < overlayCls.length; j++) {
+      overlayCls[j].classList.remove('active', 'show');
+      overlayCls[j].style.setProperty('display', 'none', 'important');
+    }
+
+    var appContainers = ['app-container', 'appShell', 'main-app', 'app-shell'];
+    for (var k = 0; k < appContainers.length; k++) {
+      var ac = document.getElementById(appContainers[k]);
+      if (ac) {
+        var cs = window.getComputedStyle(ac);
+        if (cs && cs.display === 'none') {
+          ac.style.setProperty('display', appContainers[k] === 'app-container' ? 'flex' : 'block', 'important');
+        }
+        ac.classList.remove('hidden');
+      }
+    }
+    try { document.documentElement.style.overflow = ''; document.body.style.overflow = ''; } catch (_) {}
+  }
+
   function initPortalSSOAndGuards() {
     mountPortalBackButton();
 
@@ -2108,6 +2186,17 @@
     // Giáo viên (Miss Nguyệt) được vào thẳng toàn bộ các trang web (kể cả khi xem thử trên localhost)
     if ((sso && sso.isTeacher) || hasSavedTeacherPortalSession() || isMarkedTeacherSession()) {
       markTeacherSession(true);
+      return;
+    }
+
+    // Tài khoản Học viên Giả định (DEMO): vào thẳng toàn bộ 29 web không bị chặn danh sách lớp cũ, không ghi Google Sheet, vẫn chạy LIVE đầy đủ
+    if (sso && !sso.isTeacher && (sso.isDemo || String(sso.classCode || '').toUpperCase() === 'DEMO')) {
+      cachedLoginInput = { name: sso.studentName || 'Học Viên Mẫu (Test)', classCode: 'DEMO' };
+      safeStorageSet(sessionStorage, TAB_LOGIN_CACHE_KEY, JSON.stringify(cachedLoginInput));
+      mountDemoStudentPill();
+      unlockLocalSiteGatesForDemo(sso);
+      setTimeout(function () { unlockLocalSiteGatesForDemo(sso); }, 450);
+      setTimeout(function () { unlockLocalSiteGatesForDemo(sso); }, 1400);
       return;
     }
 
