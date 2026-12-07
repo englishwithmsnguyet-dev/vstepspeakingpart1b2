@@ -1894,6 +1894,59 @@
   // ==========================================================================
   // 8. E-LEARNING PROFILE SSO, KHÓA TRÌNH ĐỘ B1/B2 & NÚT QUAY VỀ HỒ SƠ
   // ==========================================================================
+  function injectResponsiveLoginModalFix() {
+    if (typeof document === 'undefined' || document.getElementById('vstep-login-modal-responsive-fix')) return;
+    var target = document.head || document.documentElement;
+    if (!target) return;
+    var st = document.createElement('style');
+    st.id = 'vstep-login-modal-responsive-fix';
+    st.textContent = [
+      /* Đảm bảo mọi lớp phủ đăng nhập luôn cuộn được mượt mà, không bao giờ cắt mất nút BẮT ĐẦU HỌC */
+      '#access-gateway,#welcome-modal,#loginOverlay,#loginModalOverlay,#login-modal,#vstep-login-overlay,#student-modal,#name-modal,#lock-screen,.login-overlay,.login-modal-overlay,.vstep-modal-overlay,.lock-screen-overlay,.vstep-auth-overlay,#vstep-auth-overlay{',
+      '  overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;',
+      '  align-items:flex-start!important;justify-content:center!important;',
+      '  padding:12px 12px 24px 12px!important;box-sizing:border-box!important;',
+      '}',
+      '.login-card-custom,.login-modal-card,.vstep-login-card,.lock-card,.lock-screen-card,.vstep-auth-card{',
+      '  margin:auto!important;flex-shrink:0!important;box-sizing:border-box!important;',
+      '  max-height:calc(100vh - 24px)!important;max-height:calc(100dvh - 24px)!important;',
+      '  overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;',
+      '}',
+      /* Tự động thu gọn khoảng trống trên màn hình laptop 13"-14", Windows 125% zoom & điện thoại để thấy ngay nút BẮT ĐẦU HỌC không cần cuộn */
+      '@media (max-height:860px),(max-width:640px){',
+      '  .login-card-custom,.login-modal-card,.vstep-login-card,.lock-card,.lock-screen-card,.vstep-auth-card{',
+      '    padding:1.2rem 1.45rem 1.1rem!important;border-radius:22px!important;',
+      '  }',
+      '  .login-teacher-avatar-wrap,.login-avatar-container{margin-bottom:0.45rem!important;}',
+      '  .login-teacher-halo{width:70px!important;height:70px!important;min-width:70px!important;min-height:70px!important;max-width:70px!important;max-height:70px!important;}',
+      '  .login-avatar-img{width:68px!important;height:68px!important;}',
+      '  .login-teacher-badge,.login-instructor-badge{font-size:0.68rem!important;padding:2px 9px!important;margin-top:-8px!important;}',
+      '  .login-brand-tag,.login-course-title{font-size:0.78rem!important;margin-bottom:0.3rem!important;line-height:1.3!important;}',
+      '  .login-title-custom,.login-welcome-title{font-size:1.22rem!important;line-height:1.22!important;margin-bottom:0.7rem!important;}',
+      '  .input-group-custom,.vstep-input-group,.login-input-group{margin-bottom:0.65rem!important;}',
+      '  .input-group-custom label,.vstep-input-group label,.login-input-group label{font-size:0.78rem!important;margin-bottom:0.28rem!important;}',
+      '  .input-group-custom input,.input-group-custom select,.vstep-input-group input,.login-input-group input{padding:0.62rem 0.9rem!important;font-size:0.94rem!important;height:auto!important;}',
+      '  .login-card-custom .btn-login-custom,.login-card-custom .btn-login-submit,.login-card-custom .login-btn,.login-card-custom #start-btn,.login-card-custom #loginBtn,.login-card-custom #start-lesson-btn,.login-modal-card .btn-login-custom,.vstep-login-card .btn-login-custom,.lock-card .btn-login-custom{',
+      '    flex-shrink:0!important;padding:0.78rem 1rem!important;margin-top:0.4rem!important;font-size:0.98rem!important;',
+      '  }',
+      '  .login-footer-signature{margin-top:0.6rem!important;padding-top:0.5rem!important;font-size:0.76rem!important;}',
+      '}',
+      '@media (max-height:660px){',
+      '  .login-card-custom,.login-modal-card,.vstep-login-card,.lock-card,.lock-screen-card,.vstep-auth-card{',
+      '    padding:0.9rem 1.15rem 0.85rem!important;',
+      '  }',
+      '  .login-teacher-halo{width:56px!important;height:56px!important;min-width:56px!important;min-height:56px!important;max-width:56px!important;max-height:56px!important;}',
+      '  .login-title-custom,.login-welcome-title{font-size:1.06rem!important;margin-bottom:0.48rem!important;}',
+      '  .input-group-custom,.vstep-input-group,.login-input-group{margin-bottom:0.48rem!important;}',
+      '  .input-group-custom input,.input-group-custom select{padding:0.5rem 0.8rem!important;font-size:0.9rem!important;}',
+      '  .login-card-custom .btn-login-custom,.login-card-custom .btn-login-submit,.login-card-custom .login-btn,.login-card-custom #start-btn,.login-card-custom #loginBtn,.login-card-custom #start-lesson-btn{padding:0.66rem 0.9rem!important;font-size:0.94rem!important;}',
+      '  .login-footer-signature{margin-top:0.42rem!important;padding-top:0.38rem!important;}',
+      '}'
+    ].join('\n');
+    target.appendChild(st);
+  }
+  injectResponsiveLoginModalFix();
+
   function readPortalSSO() {
     var raw = safeStorageGet(localStorage, PORTAL_SSO_KEY);
     var sso = safeJsonParse(raw);
