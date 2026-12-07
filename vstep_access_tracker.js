@@ -374,13 +374,13 @@
 
   function captureLoginInputsFromDOM() {
     var nameInputs = [
-      '#lock-student-name', '#vstep-input-name', '#student-name-input', '#modalStudentNameInput',
+      '#gateway-name', '#lock-student-name', '#vstep-input-name', '#student-name-input', '#modalStudentNameInput',
       '#student-name', '#login-name', '#input-student-name', '#auth-name', '#user-name',
       '#nameInput', '#studentName', '#inputName',
       'input[placeholder*="họ và tên" i]', 'input[placeholder*="ho va ten" i]'
     ];
     var classInputs = [
-      '#lock-student-class', '#vstep-input-class', '#student-class-input', '#modalStudentClassInput',
+      '#gateway-class', '#lock-student-class', '#vstep-input-class', '#student-class-input', '#modalStudentClassInput',
       '#student-class', '#login-class', '#input-student-class', '#auth-class', '#user-class',
       '#classInput', '#studentClass', '#inputClass',
       'input[placeholder*="mã lớp" i]', 'input[placeholder*="ma lop" i]', 'input[placeholder*="lớp học" i]'
@@ -450,6 +450,13 @@
         }
       }
     } catch (_) {}
+
+    // 1.5. Thông tin đăng nhập SSO từ E-Learning Profile
+    var ssoInfo = readPortalSSO();
+    if (ssoInfo && !ssoInfo.isTeacher && ssoInfo.studentName && !isTeacherAccount(ssoInfo.studentName, ssoInfo.classCode)) {
+      var ssoParsed = splitNameAndClass(ssoInfo.studentName, ssoInfo.classCode || '');
+      if (ssoParsed.name && !isPlaceholderName(ssoParsed.name)) return ssoParsed;
+    }
 
     // 2. Thông tin vừa đăng nhập trực tiếp trên tab hiện tại
     if (cachedLoginInput && (cachedLoginInput.name || cachedLoginInput.classCode)) {
@@ -1749,6 +1756,9 @@
     if (tickCount % 6 === 0) {
       syncLivePresence(false);
     }
+    if (tickCount % 2 === 0 && liveTeacherWatching && isActiveTab) {
+      broadcastLiveWorkSnapshot(false);
+    }
   }
 
   function markActivity() {
@@ -1963,12 +1973,12 @@
   function prefillLoginInputsFromSSO(sso) {
     if (!sso || !sso.studentName) return;
     var nameInputs = [
-      '#lock-student-name', '#vstep-input-name', '#student-name-input', '#modalStudentNameInput',
+      '#gateway-name', '#lock-student-name', '#vstep-input-name', '#student-name-input', '#modalStudentNameInput',
       '#student-name', '#login-name', '#input-student-name', '#auth-name', '#user-name',
       '#nameInput', '#studentName', '#inputName'
     ];
     var classInputs = [
-      '#lock-student-class', '#vstep-input-class', '#student-class-input', '#modalStudentClassInput',
+      '#gateway-class', '#lock-student-class', '#vstep-input-class', '#student-class-input', '#modalStudentClassInput',
       '#student-class', '#login-class', '#input-student-class', '#auth-class', '#user-class',
       '#classInput', '#studentClass', '#inputClass'
     ];
@@ -2302,18 +2312,18 @@
 
   function isIgnoredWorkInput(el) {
     if (!el || el.nodeType !== 1) return true;
-    if (el.closest && el.closest('#vsm-teacher-modal, #login-modal, #auth-modal, #welcome-modal, .lock-screen-overlay, .login-overlay, #vstep-level-lock-overlay')) {
+    if (el.closest && el.closest('#vsm-teacher-modal, #vsm-live-drawer, #access-gateway, #cheat-warning-modal, #login-modal, #auth-modal, #welcome-modal, .lock-screen-overlay, .login-overlay, #vstep-level-lock-overlay')) {
       return true;
     }
     var id = String(el.id || '').toLowerCase();
     var nm = String(el.name || '').toLowerCase();
     var cls = String(el.className || '').toLowerCase();
     var type = String(el.type || '').toLowerCase();
-    if (type === 'password' || type === 'email' || type === 'search' || type === 'hidden') return true;
-    if (/teacher-feedback|backup|import|export|json|login|student-name|student-class|studentname|studentclass|class-pw|password|email|search|filter/.test(id + ' ' + nm)) {
+    if (type === 'password' || type === 'email' || type === 'search' || type === 'hidden' || type === 'checkbox' || type === 'file' || type === 'number' || type === 'date') return true;
+    if (/teacher-feedback|backup|import|export|json|login|gateway|student-name|student-class|studentname|studentclass|class-pw|password|email|search|filter|unlock/.test(id + ' ' + nm)) {
       return true;
     }
-    if (/login|auth|search/.test(cls)) return true;
+    if (/login|auth|search|vocab-search/.test(cls)) return true;
     return false;
   }
 
@@ -2322,7 +2332,9 @@
     var nm = String(el.name || '');
     var combo = id + ' ' + nm;
     if (/task1|letter/i.test(combo)) return 'TASK 1 (THƯ)';
-    if (/task2|essay/i.test(combo)) return 'TASK 2 (LUẬN)';
+    if (/task2|essay/i.test(combo)) return 'BÀI VIẾT LUẬN (TASK 2)';
+    if (/trans-input/i.test(combo)) return 'LUYỆN DỊCH CÂU #' + (id.replace(/\D+/g, '') || (idx + 1));
+    if (/recitation/i.test(combo)) return 'LUYỆN VIẾT THEO DÀN Ý';
     if (/dt-sent|dict/i.test(combo)) return 'NGHE CHÉP CHÍNH TẢ';
     if (/sentence|sent/i.test(combo)) return 'LUYỆN VIẾT CÂU';
 
@@ -2401,11 +2413,8 @@
       else if (!fallbackPreview && edTail) fallbackPreview = edTail;
     }
 
-    // 3. Dictation / Sentence / Blank text inputs
-    var workInputs = document.querySelectorAll(
-      '.dt-blank-input, .dictation-input, input[data-blank-index], .sentence-input, .writing-input, ' +
-      'input[type="text"][id*="sentence"], input[type="text"][id*="answer"], input[type="text"][id*="blank"], input[type="text"][id*="write"]'
-    );
+    // 3. Dictation / Sentence / Vocab / Blank text inputs (bắt toàn bộ ô gõ chữ bài học không thuộc login/search)
+    var workInputs = document.querySelectorAll('input[type="text"], input:not([type])');
     var filledBlanks = [];
     var totalVisibleBlanks = 0;
     var blankFocused = false;
