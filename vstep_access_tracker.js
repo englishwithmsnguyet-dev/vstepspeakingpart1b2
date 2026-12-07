@@ -1049,9 +1049,10 @@
     days: 7,
     classCode: 'ALL',
     search: '',
-    activeTab: 'students', // 'students' | 'submissions'
+    activeTab: 'students', // 'students' | 'submissions' | 'live'
     loading: false,
-    data: null
+    data: null,
+    liveShowAllSites: false
   };
 
   function injectTeacherManagerStyles() {
@@ -1102,6 +1103,17 @@
       '.vsm-audio-box{margin-top:10px;display:flex;flex-direction:column;gap:8px;}',
       '.vsm-audio-row{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:10px 12px;}',
       '.vsm-audio-iframe{width:100%;height:68px;border:none;border-radius:8px;margin-top:6px;background:#fff;}',
+      '.vsm-fab-live{display:none;align-items:center;gap:4px;background:#10b981;color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:2px;}',
+      '.vsm-tab-live{border-color:#fda4af;color:#be123c;}',
+      '.vsm-tab-live.active{background:#e11d48;color:#fff;border-color:#e11d48;}',
+      '.vsm-live-cnt{display:none;margin-left:5px;padding:1px 7px;border-radius:999px;background:#10b981;color:#fff;font-size:11px;font-weight:800;}',
+      '.vsm-live-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:12.5px;}',
+      '.vsm-live-card{background:#fff;border:1.5px solid #cbd5e1;border-radius:14px;padding:14px 16px;margin-bottom:12px;transition:border-color .15s;}',
+      '.vsm-live-card.typing{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,0.12);}',
+      '.vsm-live-card.away{border-color:#fb7185;background:#fff8f9;}',
+      '.vsm-live-paper{background:#fffdf9;border:1px solid #cbd5e1;border-radius:10px;padding:12px 14px;margin-top:8px;font-family:Georgia,serif;font-size:14.5px;line-height:1.68;color:#0f172a;white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;}',
+      '.vsm-live-caret{display:inline-block;width:2px;height:1.1em;background:#10b981;margin-left:2px;vertical-align:text-bottom;animation:vsmBlink .85s infinite;}',
+      '@keyframes vsmBlink{0%,49%{opacity:1;}50%,100%{opacity:0;}}',
       '@media(max-width:768px){.vsm-kpis{grid-template-columns:repeat(2,1fr);}}'
     ].join('\n');
     document.head.appendChild(style);
@@ -1115,8 +1127,8 @@
     var fab = document.createElement('button');
     fab.id = 'vsm-fab-btn';
     fab.type = 'button';
-    fab.innerHTML = '<span>👩‍🏫</span><span>Quản Lý Học Viên</span>';
-    fab.title = 'Mở bảng Quản Lý Học Viên của trang web ' + SITE_NAME + ' (Chỉ dành cho Giáo viên)';
+    fab.innerHTML = '<span>👩‍🏫</span><span>Quản Lý Học Viên</span><span id="vsm-fab-live-badge" class="vsm-fab-live"></span>';
+    fab.title = 'Mở bảng Quản Lý Học Viên & Xem LIVE của trang web ' + SITE_NAME + ' (Chỉ dành cho Giáo viên)';
     fab.addEventListener('click', openTeacherManagerModal);
     document.body.appendChild(fab);
 
@@ -1160,6 +1172,7 @@
           '<div class="vsm-tabs">' +
             '<button type="button" class="vsm-tab active" data-vsm-tab="students">👥 Truy cập theo Học viên</button>' +
             '<button type="button" class="vsm-tab" data-vsm-tab="submissions">📝 Bài làm, Kết quả &amp; Ghi âm</button>' +
+            '<button type="button" class="vsm-tab vsm-tab-live" data-vsm-tab="live">🔴 Đang học LIVE <span id="vsm-live-tab-count" class="vsm-live-cnt">0</span></button>' +
           '</div>' +
           '<div id="vsm-content-area"></div>' +
         '</div>' +
@@ -1167,9 +1180,23 @@
 
     document.body.appendChild(modal);
 
-    modal.querySelector('#vsm-close-btn').addEventListener('click', function () { modal.classList.remove('open'); });
-    modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('open'); });
-    modal.querySelector('#vsm-refresh-btn').addEventListener('click', fetchSiteManageData);
+    modal.querySelector('#vsm-close-btn').addEventListener('click', function () {
+      modal.classList.remove('open');
+      setTeacherSiteLiveWatching(false);
+    });
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) {
+        modal.classList.remove('open');
+        setTeacherSiteLiveWatching(false);
+      }
+    });
+    modal.querySelector('#vsm-refresh-btn').addEventListener('click', function () {
+      if (tmState.activeTab === 'live') {
+        requestTeacherSiteLiveSnapshot();
+      } else {
+        fetchSiteManageData();
+      }
+    });
     modal.querySelector('#vsm-export-excel-btn').addEventListener('click', exportTeacherManagerToExcel);
 
     modal.querySelector('#vsm-filter-days').addEventListener('change', function (e) {
@@ -1190,14 +1217,18 @@
         tmState.activeTab = btn.getAttribute('data-vsm-tab');
         modal.querySelectorAll('[data-vsm-tab]').forEach(function (b) { b.classList.remove('active'); });
         btn.classList.add('active');
+        setTeacherSiteLiveWatching(tmState.activeTab === 'live');
         renderTeacherManagerContent();
       });
     });
+
+    startTeacherSiteLiveMonitor();
   }
 
   function unmountTeacherManagerButton() {
     if (!teacherUiMounted) return;
     teacherUiMounted = false;
+    stopTeacherSiteLiveMonitor();
     var fab = document.getElementById('vsm-fab-btn');
     var modal = document.getElementById('vsm-teacher-modal');
     if (fab && fab.parentNode) fab.parentNode.removeChild(fab);
@@ -1208,6 +1239,18 @@
     var modal = document.getElementById('vsm-teacher-modal');
     if (!modal) return;
     modal.classList.add('open');
+    startTeacherSiteLiveMonitor();
+    // Nếu đang có học viên học LIVE ngay trên web này -> ưu tiên mở luôn tab LIVE để cô xem tức thì
+    if (getTeacherSiteLiveCount() > 0 && tmState.activeTab !== 'live') {
+      tmState.activeTab = 'live';
+      modal.querySelectorAll('[data-vsm-tab]').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-vsm-tab') === 'live');
+      });
+    }
+    setTeacherSiteLiveWatching(tmState.activeTab === 'live');
+    if (tmState.activeTab === 'live') {
+      renderTeacherSiteLiveTab();
+    }
     fetchSiteManageData();
   }
 
@@ -1236,7 +1279,9 @@
 
   function fetchSiteManageData() {
     var area = document.getElementById('vsm-content-area');
-    if (area) area.innerHTML = '<div class="vsm-sub-card" style="text-align:center;color:#475569;padding:28px;">⏳ Đang tải dữ liệu truy cập &amp; bài làm của trang <strong>' + escHtml(SITE_NAME) + '</strong>...</div>';
+    if (area && tmState.activeTab !== 'live') {
+      area.innerHTML = '<div class="vsm-sub-card" style="text-align:center;color:#475569;padding:28px;">⏳ Đang tải dữ liệu truy cập &amp; bài làm của trang <strong>' + escHtml(SITE_NAME) + '</strong>...</div>';
+    }
 
     var url = ENDPOINT_URL +
       '?action=site_manage' +
@@ -1297,6 +1342,10 @@
   }
 
   function renderTeacherManagerContent() {
+    if (tmState.activeTab === 'live') {
+      renderTeacherSiteLiveTab();
+      return;
+    }
     if (!tmState.data) return;
     var q = stripTones(tmState.search);
     var classStudents = (tmState.data.students || []).filter(function (st) {
@@ -2452,6 +2501,350 @@
     } catch (_) {}
     liveConnected = false;
     liveChannel = null;
+  }
+
+  // ==========================================================================
+  // 9B. XEM TRỰC TIẾP LIVE NGAY BÊN TRONG TỪNG TRANG WEB (CHỈ DÀNH CHO GIÁO VIÊN)
+  // ==========================================================================
+  var tcSiteLive = {
+    started: false,
+    status: 'idle',
+    watching: false,
+    client: null,
+    channel: null,
+    key: 'tc_site_' + SITE_ID.slice(0, 10) + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+    students: {},
+    tickTimer: null
+  };
+
+  function getTeacherSiteLiveCount() {
+    var count = 0;
+    Object.keys(tcSiteLive.students).forEach(function (sid) {
+      var st = tcSiteLive.students[sid];
+      if (st && String(st.siteId || '').toLowerCase() === String(SITE_ID || '').toLowerCase()) count++;
+    });
+    return count;
+  }
+
+  function updateTeacherSiteLiveBadges() {
+    var thisSiteCount = getTeacherSiteLiveCount();
+    var allCount = Object.keys(tcSiteLive.students).length;
+    var fabBadge = document.getElementById('vsm-fab-live-badge');
+    if (fabBadge) {
+      if (thisSiteCount > 0) {
+        fabBadge.style.display = 'inline-flex';
+        fabBadge.textContent = '● ' + thisSiteCount + ' LIVE';
+      } else {
+        fabBadge.style.display = 'none';
+      }
+    }
+    var tabCnt = document.getElementById('vsm-live-tab-count');
+    if (tabCnt) {
+      var showCnt = tmState.liveShowAllSites ? allCount : thisSiteCount;
+      if (showCnt > 0) {
+        tabCnt.style.display = 'inline-block';
+        tabCnt.textContent = String(showCnt);
+      } else {
+        tabCnt.style.display = 'none';
+      }
+    }
+  }
+
+  function syncTeacherSitePresence() {
+    if (!tcSiteLive.channel) return;
+    var stMap = tcSiteLive.channel.presenceState() || {};
+    var alive = {};
+    var now = Date.now();
+    Object.keys(stMap).forEach(function (k) {
+      var arr = stMap[k] || [];
+      for (var i = 0; i < arr.length; i++) {
+        var m = arr[i];
+        if (!m || m.role !== 'student' || !m.sessionId) continue;
+        alive[m.sessionId] = true;
+        var prev = tcSiteLive.students[m.sessionId] || {};
+        tcSiteLive.students[m.sessionId] = Object.assign({}, prev, m, {
+          fields: prev.fields || [],
+          answers: prev.answers || [],
+          _rxAt: now
+        });
+      }
+    });
+    Object.keys(tcSiteLive.students).forEach(function (sid) {
+      if (!alive[sid]) delete tcSiteLive.students[sid];
+    });
+    updateTeacherSiteLiveBadges();
+    if (tcSiteLive.watching && tmState.activeTab === 'live') {
+      renderTeacherSiteLiveTab();
+    }
+  }
+
+  function requestTeacherSiteLiveSnapshot() {
+    if (!tcSiteLive.channel || tcSiteLive.status !== 'connected') return;
+    try {
+      tcSiteLive.channel.send({
+        type: 'broadcast',
+        event: 'live_request_snapshot',
+        payload: { targetSessionId: '*', requestedAt: Date.now() }
+      });
+    } catch (_) {}
+  }
+
+  function setTeacherSiteLiveWatching(isWatching) {
+    var next = !!isWatching;
+    var changed = tcSiteLive.watching !== next;
+    tcSiteLive.watching = next;
+    if (tcSiteLive.channel && tcSiteLive.status === 'connected') {
+      try {
+        tcSiteLive.channel.track({
+          role: next ? 'teacher_watching' : 'teacher_idle',
+          siteId: SITE_ID,
+          updatedAt: Date.now()
+        });
+      } catch (_) {}
+      if (next && changed) {
+        requestTeacherSiteLiveSnapshot();
+      }
+    }
+  }
+
+  function startTeacherSiteLiveMonitor() {
+    if (tcSiteLive.started || !isMarkedTeacherSession()) return;
+    tcSiteLive.started = true;
+    tcSiteLive.status = 'connecting';
+    loadSupabaseSdk(function (ok) {
+      if (!ok || !tcSiteLive.started) {
+        tcSiteLive.status = 'error';
+        return;
+      }
+      try {
+        tcSiteLive.client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+          realtime: { params: { eventsPerSecond: 12 } }
+        });
+        tcSiteLive.channel = tcSiteLive.client.channel(LIVE_CHANNEL_NAME, {
+          config: { presence: { key: tcSiteLive.key }, broadcast: { self: false } }
+        });
+        tcSiteLive.channel
+          .on('presence', { event: 'sync' }, syncTeacherSitePresence)
+          .on('presence', { event: 'join' }, function () {
+            syncTeacherSitePresence();
+            if (tcSiteLive.watching) requestTeacherSiteLiveSnapshot();
+          })
+          .on('presence', { event: 'leave' }, syncTeacherSitePresence)
+          .on('broadcast', { event: 'live_work_update' }, function (msg) {
+            var p = msg && msg.payload;
+            if (!p || !p.sessionId) return;
+            var prev = tcSiteLive.students[p.sessionId] || {};
+            tcSiteLive.students[p.sessionId] = Object.assign({}, prev, p, {
+              role: 'student',
+              _rxAt: Date.now()
+            });
+            updateTeacherSiteLiveBadges();
+            if (tcSiteLive.watching && tmState.activeTab === 'live') {
+              renderTeacherSiteLiveTab();
+            }
+          })
+          .subscribe(function (status) {
+            if (!tcSiteLive.started) return;
+            if (status === 'SUBSCRIBED') {
+              tcSiteLive.status = 'connected';
+              setTeacherSiteLiveWatching(tcSiteLive.watching);
+              if (tcSiteLive.watching) setTimeout(requestTeacherSiteLiveSnapshot, 250);
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              tcSiteLive.status = 'error';
+            }
+            if (tcSiteLive.watching && tmState.activeTab === 'live') renderTeacherSiteLiveTab();
+          });
+
+        if (!tcSiteLive.tickTimer) {
+          tcSiteLive.tickTimer = setInterval(function () {
+            if (tcSiteLive.watching && tmState.activeTab === 'live' && Object.keys(tcSiteLive.students).length > 0) {
+              renderTeacherSiteLiveTab();
+            }
+          }, 1500);
+        }
+      } catch (_) {
+        tcSiteLive.status = 'error';
+      }
+    });
+  }
+
+  function stopTeacherSiteLiveMonitor() {
+    tcSiteLive.started = false;
+    tcSiteLive.watching = false;
+    if (tcSiteLive.tickTimer) {
+      clearInterval(tcSiteLive.tickTimer);
+      tcSiteLive.tickTimer = null;
+    }
+    try {
+      if (tcSiteLive.channel) {
+        tcSiteLive.channel.untrack();
+        if (tcSiteLive.client) tcSiteLive.client.removeChannel(tcSiteLive.channel);
+      }
+    } catch (_) {}
+    tcSiteLive.channel = null;
+    tcSiteLive.client = null;
+    tcSiteLive.students = {};
+    tcSiteLive.status = 'idle';
+  }
+
+  function formatSiteLiveDur(sec) {
+    var s = Math.max(0, Math.floor(Number(sec) || 0));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
+
+  function renderTeacherSiteLiveTab() {
+    var area = document.getElementById('vsm-content-area');
+    if (!area) return;
+    updateTeacherSiteLiveBadges();
+
+    var allOnline = Object.keys(tcSiteLive.students).map(function (k) { return tcSiteLive.students[k]; });
+    var thisSiteOnline = allOnline.filter(function (st) {
+      return String(st.siteId || '').toLowerCase() === String(SITE_ID || '').toLowerCase();
+    });
+    var pool = tmState.liveShowAllSites ? allOnline : thisSiteOnline;
+    var q = stripTones(tmState.search || '');
+    var filtered = pool.filter(function (st) {
+      if (tmState.classCode !== 'ALL' && String(st.classCode || '').toUpperCase() !== String(tmState.classCode).toUpperCase()) return false;
+      if (q && stripTones([st.studentName, st.classCode, st.siteName, st.content].join(' ')).indexOf(q) === -1) return false;
+      return true;
+    });
+
+    filtered.sort(function (a, b) {
+      var aAway = a.tabVisible === false ? 1 : 0;
+      var bAway = b.tabVisible === false ? 1 : 0;
+      if (aAway !== bAway) return bAway - aAway;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+
+    var connHtml = tcSiteLive.status === 'connected'
+      ? '<span style="color:#059669;font-weight:800;">● Đã kết nối LIVE (Supabase Realtime)</span>'
+      : (tcSiteLive.status === 'error'
+        ? '<span style="color:#dc2626;font-weight:800;">⚠️ Mất kết nối kênh LIVE</span>'
+        : '<span style="color:#6366f1;font-weight:700;">⏳ Đang kết nối kênh LIVE...</span>');
+
+    var topBar =
+      '<div class="vsm-live-bar">' +
+        '<div>' + connHtml + ' · Trang hiện tại: <strong>' + escHtml(SITE_NAME) + '</strong> (<strong>' + thisSiteOnline.length + '</strong> đang học / ' + allOnline.length + ' toàn hệ thống)</div>' +
+        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+          '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:#334155;">' +
+            '<input type="checkbox" id="vsm-live-all-sites" ' + (tmState.liveShowAllSites ? 'checked' : '') + '> Xem cả các web khác (' + allOnline.length + ')' +
+          '</label>' +
+          '<button type="button" class="vsm-btn" id="vsm-live-ping-btn" style="background:#4f46e5;color:#fff;padding:5px 10px;">⚡ Đồng bộ ngay</button>' +
+        '</div>' +
+      '</div>';
+
+    if (!filtered.length) {
+      area.innerHTML = topBar +
+        '<div class="vsm-sub-card" style="text-align:center;color:#475569;padding:30px 18px;">' +
+          '<div style="font-size:28px;margin-bottom:8px;">📡</div>' +
+          '<strong style="font-size:15px;color:#0f172a;">Hiện chưa có học viên nào đang mở trang ' + escHtml(SITE_NAME) + '</strong>' +
+          '<div style="margin-top:6px;font-size:13px;color:#64748b;">' +
+            (allOnline.length > 0 && !tmState.liveShowAllSites
+              ? 'Đang có <strong>' + allOnline.length + ' học viên</strong> học ở trang web khác — cô có thể tích ô <em>"Xem cả các web khác"</em> ở trên để xem ngay.'
+              : 'Ngay khi học viên mở trang này và bắt đầu gõ bài / chọn câu / thu âm, mọi thao tác sẽ xuất hiện trực tiếp tại đây.') +
+          '</div>' +
+        '</div>';
+    } else {
+      var now = Date.now();
+      var cardsHtml = filtered.map(function (st) {
+        var isAway = st.tabVisible === false;
+        var isTyping = (st.lastTypingAt && (now - st.lastTypingAt) < 4200) || (st.isTyping && st.updatedAt && (now - st.updatedAt) < 4500);
+        var extraSec = (!isAway && st._rxAt) ? Math.min(60, Math.max(0, Math.floor((now - st._rxAt) / 1000))) : 0;
+        var durStr = formatSiteLiveDur((Number(st.durationSec) || 0) + extraSec);
+
+        var fieldsHtml = '';
+        if (Array.isArray(st.fields) && st.fields.length) {
+          fieldsHtml = st.fields.map(function (f, fidx) {
+            var showCaret = isTyping && (f.focused || st.fields.length === 1);
+            return '<div style="margin-top:10px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:#4338ca;margin-bottom:4px;">' +
+                '<span>✍️ ' + escHtml(f.label || 'Bài viết') + (showCaret ? ' <span style="background:#d1fae5;color:#065f46;padding:1px 7px;border-radius:999px;font-size:11px;">đang gõ…</span>' : '') + '</span>' +
+                '<span style="display:inline-flex;align-items:center;gap:8px;">' +
+                  '<span style="background:#eef2ff;color:#3730a3;padding:2px 8px;border-radius:999px;">' + (f.words || 0) + ' từ</span>' +
+                  (f.text ? '<button type="button" class="vsm-live-copy" data-sid="' + escHtml(st.sessionId) + '" data-fidx="' + fidx + '" style="border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;">📋 Copy</button>' : '') +
+                '</span>' +
+              '</div>' +
+              '<div class="vsm-live-paper">' +
+                (f.text ? escHtml(f.text) : '<em style="color:#94a3b8;">Đang chuẩn bị gõ...</em>') +
+                (showCaret ? '<span class="vsm-live-caret"></span>' : '') +
+              '</div>' +
+            '</div>';
+          }).join('');
+        } else if (st.preview) {
+          fieldsHtml = '<div class="vsm-live-paper">' + escHtml(st.preview) + (isTyping ? '<span class="vsm-live-caret"></span>' : '') + '</div>';
+        }
+
+        var extraHtml = '';
+        if (st.speakingStatus === 'recording' || st.recordedAudioCount > 0) {
+          extraHtml += '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;font-size:12.5px;font-weight:700;' +
+            (st.speakingStatus === 'recording' ? 'background:#fff1f2;color:#be123c;border:1px solid #fda4af;' : 'background:#f5f3ff;color:#5b21b6;border:1px solid #ddd6fe;') + '">' +
+            (st.speakingStatus === 'recording' ? '🔴 ĐANG GHI ÂM SPEAKING TRỰC TIẾP…' : ('🎙️ Đã thu ' + st.recordedAudioCount + ' bản ghi âm')) +
+          '</div>';
+        }
+        if (st.totalQuestions > 0 || st.answeredCount > 0) {
+          var ansStr = (st.answers && st.answers.length) ? (' — ' + st.answers.slice(0, 20).join(', ')) : '';
+          extraHtml += '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#f0f9ff;color:#0c4a6e;border:1px solid #bae6fd;font-size:12.5px;">' +
+            '<strong>📋 Trắc nghiệm: ' + (st.answeredCount || 0) + (st.totalQuestions ? (' / ' + st.totalQuestions + ' câu') : ' câu') + '</strong>' + escHtml(ansStr) +
+          '</div>';
+        }
+        if (st.result) {
+          extraHtml += '<div style="margin-top:8px;padding:7px 10px;border-radius:8px;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;font-size:12.5px;font-weight:700;">🎯 ' + escHtml(st.result) + '</div>';
+        }
+
+        return '<div class="vsm-live-card ' + (isAway ? 'away' : (isTyping ? 'typing' : '')) + '">' +
+          '<div class="vsm-sub-top">' +
+            '<div>' +
+              '<strong style="font-size:15px;color:#0f172a;">' + escHtml(st.studentName) + '</strong> ' +
+              '<span class="vsm-badge vsm-badge-cls">' + escHtml(st.classCode || 'Chưa rõ') + '</span> ' +
+              (tmState.liveShowAllSites ? '<span class="vsm-badge" style="background:#f1f5f9;color:#334155;">🌐 ' + escHtml(st.siteName || st.siteId) + '</span> ' : '') +
+              '<div style="font-size:12.5px;color:#475569;margin-top:4px;">📌 ' + escHtml(st.content || 'Đang mở trang học') + ' · 💻 ' + escHtml(st.device || '') + '</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              (isAway
+                ? '<span class="vsm-badge" style="background:#e11d48;color:#fff;">⚠️ ĐANG RỜI TAB!</span>'
+                : (isTyping
+                  ? '<span class="vsm-badge vsm-badge-good">✍️ Đang gõ…</span>'
+                  : '<span class="vsm-badge vsm-badge-good">● Đang trên trang</span>')) +
+              '<span class="vsm-badge" style="background:#f1f5f9;color:#0f172a;">⏱ ' + durStr + '</span>' +
+              '<span class="vsm-badge ' + (st.tabSwitchCount > 0 ? 'vsm-badge-none' : '') + '" style="' + (st.tabSwitchCount > 0 ? '' : 'background:#f8fafc;color:#64748b;border:1px solid #e2e8f0;') + '">Rời tab: ' + (st.tabSwitchCount || 0) + '</span>' +
+            '</div>' +
+          '</div>' +
+          (fieldsHtml || extraHtml || '<div style="font-size:12.5px;color:#64748b;margin-top:6px;">👀 Học viên đang xem đề / đọc hướng dẫn…</div>') +
+        '</div>';
+      }).join('');
+
+      area.innerHTML = topBar + cardsHtml;
+    }
+
+    var allSitesCb = document.getElementById('vsm-live-all-sites');
+    if (allSitesCb) {
+      allSitesCb.addEventListener('change', function (e) {
+        tmState.liveShowAllSites = !!e.target.checked;
+        renderTeacherSiteLiveTab();
+      });
+    }
+    var pingBtn = document.getElementById('vsm-live-ping-btn');
+    if (pingBtn) {
+      pingBtn.addEventListener('click', requestTeacherSiteLiveSnapshot);
+    }
+    area.querySelectorAll('.vsm-live-copy').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var sid = btn.getAttribute('data-sid');
+        var fidx = parseInt(btn.getAttribute('data-fidx'), 10);
+        var st = tcSiteLive.students[sid];
+        var txt = st && st.fields && st.fields[fidx] ? st.fields[fidx].text : '';
+        if (!txt) return;
+        try {
+          navigator.clipboard.writeText(txt).then(function () {
+            btn.textContent = '✅ Đã copy';
+            setTimeout(function () { btn.textContent = '📋 Copy'; }, 1400);
+          });
+        } catch (_) {}
+      });
+    });
   }
 
   window.VstepAccessTracker = {
