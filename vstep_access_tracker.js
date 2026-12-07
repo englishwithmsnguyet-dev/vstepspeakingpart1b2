@@ -28,6 +28,28 @@
 
   var ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbyV8efK2p2EuHl24OVW3njDJfAl12OOsArvvxgXVX0du1aM1_EbmtkUrkac9d9uZLmL/exec';
   var TEACHER_API_KEY = 'PTMN_VSTEP_2026';
+  var PORTAL_HOME_URL = 'https://englishwithmsnguyet-dev.github.io/elearning-profile/';
+  var PORTAL_SSO_KEY = 'vstep_elearning_sso_v1';
+
+  // Phân quyền trình độ theo từng trang web (B1 không vào B2, B2 không vào B1)
+  var SITE_LEVEL_MAP = {
+    'vstepspeakingpart1b1': 'B1',
+    'speakingpart2b1': 'B1',
+    'speakingpart3b1': 'B1',
+    'vstepwritingtask1b1': 'B1',
+    'vstepwritingtask1practice-b1': 'B1',
+    'vstepwritingtask2b1': 'B1',
+    'vstepwritingpractice-b1': 'B1',
+
+    'vstepspeakingpart1b2': 'B2',
+    'speakingpart2b2': 'B2',
+    'speakingpart3b2': 'B2',
+    'vstepwritingtask1b2': 'B2',
+    'vstepwritingtask1practice-b2': 'B2',
+    'writingtask1practice-b2nangcao': 'B2',
+    'vstepwritingtask2b2': 'B2',
+    'vstepwritingpractice-b2': 'B2'
+  };
 
   var currentScript = document.currentScript;
   if (!currentScript) {
@@ -39,6 +61,13 @@
     (location.pathname.split('/').filter(Boolean)[0] || 'vstep-web');
   var SITE_NAME = (currentScript && currentScript.getAttribute('data-site-name')) ||
     (document.title ? document.title.split('-')[0].trim() : SITE_ID);
+
+  // Tách riêng hoàn toàn nếu 2 web dùng chung codebase nhưng khác đường dẫn GitHub Pages
+  var _pathSlug = (location.pathname.split('/').filter(Boolean)[0] || '').toLowerCase();
+  if (_pathSlug === 'writingtask1practice-b2nangcao') {
+    SITE_ID = 'writingtask1practice-b2nangcao';
+    SITE_NAME = 'VIET THU B2 NANG CAO';
+  }
 
   var SESSION_STORAGE_KEY = 'vstep_unified_access_v2_' + SITE_ID;
   var TEACHER_FLAG_KEY = 'vstep_unified_teacher_flag_' + SITE_ID;
@@ -71,6 +100,7 @@
     'vstepwritingtask1practice': ['json:letter_student_profile'],
     'vstepwritingtask1practice-b1': ['json:letter_student_profile'],
     'vstepwritingtask1practice-b2': ['json:letter_student_profile'],
+    'writingtask1practice-b2nangcao': ['json:letter_student_profile'],
     'vstepwritingtask2b1': ['json:vstep_student_info'],
     'vstepwritingtask2b2': ['json:vstep_b2_student_info', 'pair:vstep_b2_student_name|vstep_b2_student_class'],
     'vstepwritingtask1b1': ['pair:vstep_student_name|vstep_student_class'],
@@ -602,7 +632,8 @@
     var scoreSelectors = [
       '#score-container', '#score-display', '#score-display-10', '#estimated-score',
       '#result-score', '#final-score', '#total-score', '#quiz-score', '#exam-score',
-      '#cbt-review-score-text', '.score-value', '.result-score', '.final-score',
+      '#cbt-review-score-text', '#feedbackScorePill', '#exercise-result-modal',
+      '.score-value', '.result-score', '.final-score',
       '.band-score', '.sg-overall-band', '.sg-band-value', '.sg-score-val',
       '.vstep-ai-overall-score', '.ai-overall-score', '.ai-score-number'
     ];
@@ -763,7 +794,8 @@
       if (/backup|import|export|json|feedback|note/i.test(ta.id || '')) continue;
       var val = String(ta.value || '').trim();
       var wc = countWords(val);
-      if (wc < 20) continue;
+      var minWordThreshold = (SITE_ID === 'sentencewritingpractice' || SITE_ID === 'vstepbasicwriting') ? 3 : 20;
+      if (wc < minWordThreshold) continue;
       // Tránh bắt nhầm JSON sao lưu
       if (val.charAt(0) === '{' && val.charAt(val.length - 1) === '}') continue;
 
@@ -775,7 +807,8 @@
       totalWords += wc;
     }
 
-    if (!collected.length || totalWords < 25) return;
+    var minTotalWords = (SITE_ID === 'sentencewritingpractice' || SITE_ID === 'vstepbasicwriting') ? 3 : 25;
+    if (!collected.length || totalWords < minTotalWords) return;
 
     var combinedText = collected.join('\n\n────────────────────────\n\n');
     var res = detectCurrentResult();
@@ -1589,9 +1622,279 @@
 
   setInterval(onTick, 1000);
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { setTimeout(onTick, 1200); });
+    document.addEventListener('DOMContentLoaded', function () {
+      initPortalSSOAndGuards();
+      setTimeout(onTick, 1200);
+    });
   } else {
+    initPortalSSOAndGuards();
     setTimeout(onTick, 1200);
+  }
+
+  // ==========================================================================
+  // 8. E-LEARNING PROFILE SSO, KHÓA TRÌNH ĐỘ B1/B2 & NÚT QUAY VỀ HỒ SƠ
+  // ==========================================================================
+  function readPortalSSO() {
+    var raw = safeStorageGet(localStorage, PORTAL_SSO_KEY);
+    var sso = safeJsonParse(raw);
+    if (!sso || typeof sso !== 'object') return null;
+    return sso;
+  }
+
+  function mountPortalBackButton() {
+    if (!document.body || document.getElementById('vstep-portal-back-pill')) return;
+    var a = document.createElement('a');
+    a.id = 'vstep-portal-back-pill';
+    a.href = PORTAL_HOME_URL;
+    a.title = 'Quay về trang E-Learning Profile – English with Miss Nguyet';
+    a.innerHTML = '<span>⬅️</span><span>Hồ sơ học tập</span>';
+    a.setAttribute('style', [
+      'position:fixed',
+      'left:14px',
+      'bottom:14px',
+      'z-index:99990',
+      'display:inline-flex',
+      'align-items:center',
+      'gap:6px',
+      'padding:8px 13px',
+      'border-radius:999px',
+      'background:rgba(30,27,75,0.9)',
+      'color:#ffffff',
+      'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif',
+      'font-size:12.5px',
+      'font-weight:700',
+      'text-decoration:none',
+      'box-shadow:0 6px 18px rgba(15,23,42,0.25)',
+      'border:1px solid rgba(255,255,255,0.22)',
+      'backdrop-filter:blur(6px)',
+      'transition:transform .16s ease, background .16s ease'
+    ].join(';'));
+    a.onmouseenter = function () { a.style.transform = 'translateY(-2px)'; a.style.background = '#4338ca'; };
+    a.onmouseleave = function () { a.style.transform = 'none'; a.style.background = 'rgba(30,27,75,0.9)'; };
+    document.body.appendChild(a);
+  }
+
+  function mountLevelLockOverlay(requiredLevel, studentLevel, studentName, classCode) {
+    if (!document.body || document.getElementById('vstep-level-lock-overlay')) return;
+    var ov = document.createElement('div');
+    ov.id = 'vstep-level-lock-overlay';
+    ov.setAttribute('style', [
+      'position:fixed',
+      'inset:0',
+      'z-index:2147483647',
+      'background:rgba(15,23,42,0.94)',
+      'backdrop-filter:blur(8px)',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding:20px',
+      'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif'
+    ].join(';'));
+    ov.innerHTML = '' +
+      '<div style="max-width:480px;width:100%;background:#ffffff;border-radius:20px;padding:28px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.4);">' +
+        '<div style="width:60px;height:60px;border-radius:50%;background:#ffe4e6;color:#e11d48;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 14px;">🔒</div>' +
+        '<h2 style="margin:0 0 10px;font-size:20px;color:#0f172a;font-weight:800;">Nội dung chỉ dành cho Khóa ' + escHtml(requiredLevel) + '</h2>' +
+        '<p style="margin:0 0 18px;font-size:14.5px;color:#475569;line-height:1.55;">' +
+          'Tài khoản <strong>' + escHtml(studentName) + '</strong> (Lớp <strong>' + escHtml(classCode) + '</strong> – Khóa <strong>' + escHtml(studentLevel) + '</strong>) không có quyền truy cập học liệu riêng của Khóa <strong>' + escHtml(requiredLevel) + '</strong>.' +
+        '</p>' +
+        '<a href="' + PORTAL_HOME_URL + '" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 22px;border-radius:12px;background:#4338ca;color:#ffffff;font-weight:700;font-size:14.5px;text-decoration:none;box-shadow:0 8px 20px rgba(67,56,202,0.35);">' +
+          '⬅️ Quay về E-Learning Profile' +
+        '</a>' +
+      '</div>';
+    document.body.appendChild(ov);
+    try { document.documentElement.style.overflow = 'hidden'; } catch (_) {}
+  }
+
+  function mountClassSiteLockOverlay(studentName, classCode) {
+    if (!document.body || document.getElementById('vstep-level-lock-overlay')) return;
+    var ov = document.createElement('div');
+    ov.id = 'vstep-level-lock-overlay';
+    ov.setAttribute('style', [
+      'position:fixed',
+      'inset:0',
+      'z-index:2147483647',
+      'background:rgba(15,23,42,0.94)',
+      'backdrop-filter:blur(8px)',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding:20px',
+      'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif'
+    ].join(';'));
+    ov.innerHTML = '' +
+      '<div style="max-width:480px;width:100%;background:#ffffff;border-radius:20px;padding:28px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.4);">' +
+        '<div style="width:60px;height:60px;border-radius:50%;background:#fef3c7;color:#d97706;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 14px;">🔒</div>' +
+        '<h2 style="margin:0 0 10px;font-size:20px;color:#0f172a;font-weight:800;">Chưa mở khóa cho Lớp ' + escHtml(classCode) + '</h2>' +
+        '<p style="margin:0 0 18px;font-size:14.5px;color:#475569;line-height:1.55;">' +
+          'Chào <strong>' + escHtml(studentName) + '</strong>! Trang học liệu này chưa được Miss Nguyệt mở khóa cho lớp <strong>' + escHtml(classCode) + '</strong>. Cô sẽ mở khi lớp học tới phần này nhé!' +
+        '</p>' +
+        '<a href="' + PORTAL_HOME_URL + '" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 22px;border-radius:12px;background:#4338ca;color:#ffffff;font-weight:700;font-size:14.5px;text-decoration:none;box-shadow:0 8px 20px rgba(67,56,202,0.35);">' +
+          '⬅️ Quay về E-Learning Profile' +
+        '</a>' +
+      '</div>';
+    document.body.appendChild(ov);
+    try { document.documentElement.style.overflow = 'hidden'; } catch (_) {}
+  }
+
+  function prefillLoginInputsFromSSO(sso) {
+    if (!sso || !sso.studentName) return;
+    var nameInputs = [
+      '#lock-student-name', '#vstep-input-name', '#student-name-input', '#modalStudentNameInput',
+      '#student-name', '#login-name', '#input-student-name', '#auth-name', '#user-name',
+      '#nameInput', '#studentName', '#inputName'
+    ];
+    var classInputs = [
+      '#lock-student-class', '#vstep-input-class', '#student-class-input', '#modalStudentClassInput',
+      '#student-class', '#login-class', '#input-student-class', '#auth-class', '#user-class',
+      '#classInput', '#studentClass', '#inputClass'
+    ];
+    for (var i = 0; i < nameInputs.length; i++) {
+      var el = document.querySelector(nameInputs[i]);
+      if (el && !el.value) {
+        el.value = sso.studentName;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+    for (var j = 0; j < classInputs.length; j++) {
+      var cel = document.querySelector(classInputs[j]);
+      if (cel && !cel.value && sso.classCode) {
+        cel.value = sso.classCode;
+        cel.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+  }
+
+  function isValidPortalEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim().toLowerCase());
+  }
+
+  function hasSavedTeacherPortalSession() {
+    try {
+      var raw = localStorage.getItem('vstep_elearning_teacher_v1');
+      if (!raw) return false;
+      var parsed = JSON.parse(raw);
+      return !!(parsed && parsed.key === TEACHER_API_KEY);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function mountEmailLoginRequiredOverlay() {
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', mountEmailLoginRequiredOverlay, { once: true });
+      return;
+    }
+    if (document.getElementById('vstep-level-lock-overlay')) return;
+    var ov = document.createElement('div');
+    ov.id = 'vstep-level-lock-overlay';
+    ov.setAttribute('style', [
+      'position:fixed',
+      'inset:0',
+      'z-index:2147483647',
+      'background:rgba(15,23,42,0.95)',
+      'backdrop-filter:blur(10px)',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding:20px',
+      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'
+    ].join(';'));
+    ov.innerHTML =
+      '<div style="max-width:480px;width:100%;background:#ffffff;border-radius:22px;padding:30px 26px;text-align:center;box-shadow:0 28px 70px rgba(0,0,0,0.45);border:1px solid #e2e8f0;">' +
+        '<div style="width:68px;height:68px;margin:0 auto 14px;border-radius:18px;background:#eef2ff;color:#4338ca;display:flex;align-items:center;justify-content:center;font-size:32px;">🔐</div>' +
+        '<h2 style="margin:0 0 10px;font-size:21px;font-weight:800;color:#0f172a;line-height:1.3;">Yêu cầu đăng nhập & gắn Email</h2>' +
+        '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#475569;">' +
+          'Để vào học trang <strong>' + escHtml(SITE_NAME) + '</strong>, học viên bắt buộc phải đăng nhập bằng <strong>Mã lớp + Mật khẩu lớp + Email cá nhân</strong> tại <strong>E-Learning Profile – English with Miss Nguyet</strong>.' +
+        '</p>' +
+        '<p style="margin:0 0 22px;font-size:13px;line-height:1.55;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;">' +
+          '⚠️ Tài khoản <strong>chưa gắn Email</strong> không được phép truy cập trực tiếp. Chỉ cần đăng nhập 1 lần tại E-Learning Profile để mở tự động toàn bộ bài học của lớp.' +
+        '</p>' +
+        '<a href="' + PORTAL_HOME_URL + '" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;padding:13px 22px;border-radius:13px;background:linear-gradient(135deg,#4338ca,#6366f1);color:#ffffff;font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 10px 24px rgba(67,56,202,0.35);">' +
+          '🔐 Đăng nhập & gắn Email ngay →' +
+        '</a>' +
+        '<div style="margin-top:16px;">' +
+          '<button type="button" id="vstep-teacher-quick-unlock" style="background:none;border:none;color:#64748b;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:underline;">' +
+            '👩‍🏫 Dành cho Giáo viên (Miss Nguyệt)' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    try { document.documentElement.style.overflow = 'hidden'; } catch (_) {}
+
+    var tcBtn = document.getElementById('vstep-teacher-quick-unlock');
+    if (tcBtn) {
+      tcBtn.addEventListener('click', function () {
+        var key = window.prompt('Nhập mật khẩu Giáo viên (Miss Nguyệt):');
+        if (key && String(key).trim() === TEACHER_API_KEY) {
+          markTeacherSession(true);
+          try {
+            localStorage.setItem(PORTAL_SSO_KEY, JSON.stringify({
+              studentName: 'PTMN',
+              classCode: 'GV',
+              level: 'ALL',
+              email: '',
+              isTeacher: true,
+              updatedAt: Date.now()
+            }));
+          } catch (_) {}
+          ov.remove();
+          try { document.documentElement.style.overflow = ''; } catch (_) {}
+        } else if (key !== null) {
+          window.alert('Mật khẩu giáo viên chưa chính xác.');
+        }
+      });
+    }
+  }
+
+  function initPortalSSOAndGuards() {
+    mountPortalBackButton();
+
+    // Cho phép cô xem thử file nội bộ trên máy (localhost / file://) không bị chặn
+    if (location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+      return;
+    }
+
+    var sso = readPortalSSO();
+
+    // Giáo viên (Miss Nguyệt) được vào thẳng toàn bộ các trang web
+    if ((sso && sso.isTeacher) || hasSavedTeacherPortalSession() || isMarkedTeacherSession()) {
+      markTeacherSession(true);
+      return;
+    }
+
+    // BẮT BUỘC học viên phải đăng nhập & gắn Email hợp lệ qua E-Learning Profile
+    if (!sso || !sso.studentName || !sso.classCode || !sso.classPassword || !isValidPortalEmail(sso.email)) {
+      mountEmailLoginRequiredOverlay();
+      setTimeout(mountEmailLoginRequiredOverlay, 1200);
+      return;
+    }
+
+    if (sso.studentName && sso.classCode) {
+      var reqLevel = SITE_LEVEL_MAP[SITE_ID] || 'BOTH';
+      var stLevel = String(sso.level || '').toUpperCase();
+      if ((reqLevel === 'B1' || reqLevel === 'B2') && (stLevel === 'B1' || stLevel === 'B2') && reqLevel !== stLevel) {
+        mountLevelLockOverlay(reqLevel, stLevel, sso.studentName, sso.classCode);
+        return;
+      }
+
+      // Kiểm tra phân quyền mở từng trang web theo lớp (nếu Miss Nguyệt chưa mở trang này cho lớp)
+      var rawAllowed = String(sso.allowedSites == null ? 'ALL' : sso.allowedSites).trim();
+      if (rawAllowed && rawAllowed.toUpperCase() !== 'ALL') {
+        var allowedList = rawAllowed.toUpperCase() === 'NONE'
+          ? []
+          : rawAllowed.split(',').map(function (x) { return x.trim(); });
+        if (allowedList.indexOf(SITE_ID) === -1) {
+          mountClassSiteLockOverlay(sso.studentName, sso.classCode);
+          return;
+        }
+      }
+
+      // Lưu sẵn cache đăng nhập từ E-Learning Profile để tracker ghi nhận ngay lập tức
+      cachedLoginInput = { name: sso.studentName, classCode: sso.classCode };
+      safeStorageSet(sessionStorage, TAB_LOGIN_CACHE_KEY, JSON.stringify(cachedLoginInput));
+      prefillLoginInputsFromSSO(sso);
+      setTimeout(function () { prefillLoginInputsFromSSO(sso); }, 900);
+    }
   }
 
   window.VstepAccessTracker = {
