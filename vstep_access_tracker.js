@@ -1130,6 +1130,22 @@
       '.vsm-rec-ready{margin-top:8px;padding:9px 12px;border-radius:10px;background:#f5f3ff;border:1px solid #c4b5fd;color:#5b21b6;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;}',
       '.vsm-play-live-btn{border:none;border-radius:8px;padding:5px 11px;background:#7c3aed;color:#fff;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;}',
       '.vsm-play-live-btn:hover{background:#6d28d9;}',
+      '.vsm-inline-live-box{margin-top:12px;border-radius:12px;border:1.5px solid #c7d2fe;background:linear-gradient(180deg,#f8fafc,#eef2ff 140%);padding:11px 14px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:13px;color:#0f172a;box-shadow:0 3px 10px rgba(79,70,229,0.08);}',
+      '.vsm-il-ans{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:9px;padding:8px 11px;margin-bottom:8px;color:#065f46;}',
+      '.vsm-il-ans-tag{display:inline-flex;align-items:center;gap:4px;background:#059669;color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;flex-shrink:0;margin-top:1px;}',
+      '.vsm-il-ans-list{flex:1;font-weight:700;font-size:13.5px;line-height:1.5;color:#064e3b;}',
+      '.vsm-il-ans-alt{display:block;font-weight:600;font-size:12.5px;color:#047857;margin-top:2px;}',
+      '.vsm-il-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;font-weight:800;color:#4338ca;text-transform:uppercase;letter-spacing:.03em;margin-bottom:6px;}',
+      '.vsm-il-rows{display:flex;flex-direction:column;gap:6px;}',
+      '.vsm-il-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;background:#ffffff;border:1.5px solid #e2e8f0;border-radius:9px;padding:8px 11px;flex-wrap:wrap;}',
+      '.vsm-il-row.typing{border-color:#10b981;background:#f0fdf4;box-shadow:0 0 0 2px rgba(16,185,129,0.14);}',
+      '.vsm-il-row.correct{border-color:#34d399;background:#ecfdf5;}',
+      '.vsm-il-row.wrong{border-color:#fda4af;background:#fff1f2;}',
+      '.vsm-il-who{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:#0f172a;font-size:12.5px;white-space:nowrap;}',
+      '.vsm-il-val{flex:1;min-width:180px;font-size:13.5px;font-weight:600;color:#1e293b;word-break:break-word;line-height:1.45;}',
+      '.vsm-il-empty{font-size:12px;color:#64748b;font-style:italic;}',
+      '#vsm-inline-mini-bar{position:fixed;top:12px;right:14px;z-index:999984;display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:rgba(30,27,75,0.95);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12px;font-weight:700;box-shadow:0 10px 28px rgba(15,23,42,0.34);border:1px solid rgba(255,255,255,0.2);backdrop-filter:blur(8px);}',
+      '#vsm-inline-mini-bar.open{display:inline-flex;}',
       '#vsm-teacher-modal{position:fixed;inset:0;z-index:999990;background:rgba(15,23,42,0.62);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;}',
       '#vsm-teacher-modal.open{display:flex;}',
       '.vsm-dialog{width:100%;max-width:1120px;max-height:90vh;background:#ffffff;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,0.32);display:flex;flex-direction:column;overflow:hidden;}',
@@ -1205,9 +1221,48 @@
     liveToggle.innerHTML = '<span class="vsm-live-dot"></span><span id="vsm-live-toggle-label">Mode LIVE: TẮT</span><span id="vsm-fab-live-badge" class="vsm-fab-live"></span>';
     liveToggle.title = 'Bật/Tắt chế độ xem học viên đang gõ & ghi âm trực tiếp trên trang ' + SITE_NAME;
     liveToggle.addEventListener('click', function () {
-      toggleTeacherSiteLiveDrawer(!tcSiteLive.drawerOpen);
+      if (!tcSiteLive.liveActive) {
+        toggleTeacherSiteLiveDrawer(true);
+      } else if (!tcSiteLive.drawerOpen) {
+        // Đang bật Mode LIVE dạng xem trực tiếp toàn trang -> bấm lại mở bảng bên
+        tcSiteLive.drawerOpen = true;
+        var dr = document.getElementById('vsm-live-drawer');
+        if (dr) dr.classList.add('open');
+        var mb = document.getElementById('vsm-inline-mini-bar');
+        if (mb) mb.classList.remove('open');
+        renderTeacherSiteLiveDrawer();
+      } else {
+        toggleTeacherSiteLiveDrawer(false);
+      }
     });
     dock.appendChild(liveToggle);
+
+    // Thanh nổi gọn góc trên phải khi cô thu gọn bảng bên để xem full-width đáp án + học viên ngay dưới từng câu
+    var miniBar = document.createElement('div');
+    miniBar.id = 'vsm-inline-mini-bar';
+    miniBar.innerHTML =
+      '<span class="vsm-ld-pill"><span class="vsm-live-dot"></span> LIVE</span>' +
+      '<span id="vsm-mini-online-txt">0 online</span>' +
+      '<label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="vsm-mini-show-ans" checked> Đáp án</label>' +
+      '<button type="button" class="vsm-ld-btn" id="vsm-mini-open-drawer">◧ Mở bảng bên</button>' +
+      '<button type="button" class="vsm-ld-btn off" id="vsm-mini-off-live">⏹ Tắt LIVE</button>';
+    document.body.appendChild(miniBar);
+    miniBar.querySelector('#vsm-mini-show-ans').addEventListener('change', function (e) {
+      tcSiteLive.showAnswers = !!e.target.checked;
+      var dAns = document.getElementById('vsm-ld-show-ans');
+      if (dAns) dAns.checked = tcSiteLive.showAnswers;
+      syncInlineQuestionLiveBoxes();
+    });
+    miniBar.querySelector('#vsm-mini-open-drawer').addEventListener('click', function () {
+      tcSiteLive.drawerOpen = true;
+      var dr = document.getElementById('vsm-live-drawer');
+      if (dr) dr.classList.add('open');
+      miniBar.classList.remove('open');
+      renderTeacherSiteLiveDrawer();
+    });
+    miniBar.querySelector('#vsm-mini-off-live').addEventListener('click', function () {
+      toggleTeacherSiteLiveDrawer(false);
+    });
 
     var fab = document.createElement('button');
     fab.id = 'vsm-fab-btn';
@@ -1230,6 +1285,7 @@
           '</div>' +
           '<div class="vsm-ld-actions">' +
             '<span id="vsm-ld-conn" class="vsm-ld-conn">Đang kết nối...</span>' +
+            '<button type="button" class="vsm-ld-btn" id="vsm-ld-hide-drawer-btn" title="Ẩn bảng bên để xem full màn hình bài tập kèm đáp án & học viên ngay dưới từng câu">🙈 Ẩn bảng bên</button>' +
             '<button type="button" class="vsm-ld-btn" id="vsm-ld-expand-btn" title="Mở rộng toàn màn hình dạng lưới lớp học">⛶ Toàn màn hình</button>' +
             '<button type="button" class="vsm-ld-btn" id="vsm-ld-ping-btn" title="Yêu cầu học viên đồng bộ ngay">⚡</button>' +
             '<button type="button" class="vsm-ld-btn off" id="vsm-ld-off-btn">⏹ Tắt LIVE</button>' +
@@ -1238,6 +1294,8 @@
         '<div class="vsm-ld-scope">' +
           '<button type="button" class="vsm-ld-scope-btn active" id="vsm-ld-scope-site">📍 Chỉ trang này (<span id="vsm-ld-cnt-site">0</span>)</button>' +
           '<button type="button" class="vsm-ld-scope-btn" id="vsm-ld-scope-all">🌐 Tất cả 29 web (<span id="vsm-ld-cnt-all">0</span>)</button>' +
+          '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;margin-left:auto;cursor:pointer;"><input type="checkbox" id="vsm-ld-show-ans" checked> Hiện đáp án</label>' +
+          '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;cursor:pointer;"><input type="checkbox" id="vsm-ld-inline-mode" checked> Hiện dưới từng câu</label>' +
         '</div>' +
       '</div>' +
       '<div class="vsm-ld-subbar">' +
@@ -1259,6 +1317,24 @@
 
     drawer.querySelector('#vsm-ld-off-btn').addEventListener('click', function () {
       toggleTeacherSiteLiveDrawer(false);
+    });
+    drawer.querySelector('#vsm-ld-hide-drawer-btn').addEventListener('click', function () {
+      tcSiteLive.drawerOpen = false;
+      drawer.classList.remove('open');
+      var mb = document.getElementById('vsm-inline-mini-bar');
+      if (mb && tcSiteLive.liveActive) mb.classList.add('open');
+      syncInlineQuestionLiveBoxes();
+    });
+    drawer.querySelector('#vsm-ld-show-ans').addEventListener('change', function (e) {
+      tcSiteLive.showAnswers = !!e.target.checked;
+      var mAns = document.getElementById('vsm-mini-show-ans');
+      if (mAns) mAns.checked = tcSiteLive.showAnswers;
+      syncInlineQuestionLiveBoxes();
+    });
+    drawer.querySelector('#vsm-ld-inline-mode').addEventListener('change', function (e) {
+      tcSiteLive.inlineEnabled = !!e.target.checked;
+      if (!tcSiteLive.inlineEnabled) clearInlineQuestionLiveBoxes();
+      else syncInlineQuestionLiveBoxes();
     });
     drawer.querySelector('#vsm-ld-expand-btn').addEventListener('click', function () {
       tcSiteLive.drawerExpanded = !tcSiteLive.drawerExpanded;
@@ -1392,9 +1468,12 @@
     stopTeacherSiteLiveMonitor();
     var dock = document.getElementById('vsm-teacher-dock');
     var drawer = document.getElementById('vsm-live-drawer');
+    var miniBar = document.getElementById('vsm-inline-mini-bar');
     var modal = document.getElementById('vsm-teacher-modal');
+    clearInlineQuestionLiveBoxes();
     if (dock && dock.parentNode) dock.parentNode.removeChild(dock);
     if (drawer && drawer.parentNode) drawer.parentNode.removeChild(drawer);
+    if (miniBar && miniBar.parentNode) miniBar.parentNode.removeChild(miniBar);
     if (modal && modal.parentNode) modal.parentNode.removeChild(modal);
   }
 
@@ -2660,27 +2739,84 @@
       else if (!fallbackPreview && edTail) fallbackPreview = edTail;
     }
 
-    // 3. Dictation / Sentence / Vocab / Blank text inputs (bắt toàn bộ ô gõ chữ bài học không thuộc login/search)
+    // 3. Dictation / Sentence / Vocab / Blank text inputs (bắt chi tiết từng câu hỏi kèm đề bài & trạng thái đúng/sai)
     var workInputs = document.querySelectorAll('input[type="text"], input:not([type])');
+    var inputItems = [];
     var filledBlanks = [];
     var totalVisibleBlanks = 0;
     var blankFocused = false;
+    function extractQuestionPrompt(el, fallbackNum) {
+      var card = el.closest && el.closest('.quiz-item, .trans-card, .translation-card, .exercise-card, .question-card, .sentence-card, .practice-item');
+      if (card) {
+        var pEl = card.querySelector('p, .question-text, .prompt-text, .vi-text, .trans-vi, .sentence-prompt, h3, h4');
+        if (pEl) {
+          var pt = cleanText(pEl.innerText || pEl.textContent, 140);
+          if (pt && pt.length >= 2) return pt;
+        }
+      }
+      return 'Câu ' + fallbackNum;
+    }
+    function extractQuestionStatus(el) {
+      var card = el.closest && el.closest('.quiz-item, .trans-card, .translation-card, .exercise-card, .question-card, .sentence-card');
+      if (!card) return '';
+      var exp = card.querySelector('[id*="exp"], [id*="feedback"], .feedback, .result-msg');
+      if (exp && isVisible(exp)) {
+        var et = cleanText(exp.innerText || exp.textContent, 120);
+        if (/✅|chính xác|xuất sắc|đúng rồi|correct/i.test(et) && !/chưa chính xác/i.test(et)) return 'correct';
+        if (/❌|chưa chính xác|sai|incorrect/i.test(et)) return 'wrong';
+        if (/⚠️|gần đúng|thiếu dấu/i.test(et)) return 'near';
+      }
+      return '';
+    }
+
+    // Cũng đưa các textarea luyện dịch từng câu (#trans-input-...) vào inputItems để hiện inline dưới từng câu
+    for (var ti = 0; ti < textareas.length; ti++) {
+      var tta = textareas[ti];
+      if (isIgnoredWorkInput(tta) || !isVisible(tta)) continue;
+      if (!/trans-input|sent/i.test(tta.id || '')) continue;
+      var ttv = String(tta.value || '');
+      var ttFocused = (activeEl === tta);
+      if (ttv.trim() || ttFocused) {
+        inputItems.push({
+          id: tta.id || ('ta_' + ti),
+          prompt: extractQuestionPrompt(tta, ti + 1),
+          value: ttv.slice(0, 600),
+          focused: ttFocused,
+          status: extractQuestionStatus(tta)
+        });
+      }
+    }
+
     for (var b = 0; b < workInputs.length; b++) {
       var inp = workInputs[b];
       if (isIgnoredWorkInput(inp) || !isVisible(inp)) continue;
       totalVisibleBlanks++;
-      var bv = String(inp.value || '').trim();
-      if (activeEl === inp) blankFocused = true;
+      var bvRaw = String(inp.value || '');
+      var bv = bvRaw.trim();
+      var inpFocused = (activeEl === inp);
+      if (inpFocused) blankFocused = true;
+      var qPrompt = extractQuestionPrompt(inp, totalVisibleBlanks);
+      if (bv || inpFocused) {
+        if (inputItems.length < 40) {
+          inputItems.push({
+            id: inp.id || ('inp_' + totalVisibleBlanks),
+            prompt: qPrompt,
+            value: bvRaw.slice(0, 500),
+            focused: inpFocused,
+            status: extractQuestionStatus(inp)
+          });
+        }
+      }
       if (bv) {
-        filledBlanks.push('#' + totalVisibleBlanks + ': ' + bv);
+        filledBlanks.push('Câu ' + totalVisibleBlanks + (qPrompt !== ('Câu ' + totalVisibleBlanks) ? (' (' + qPrompt.slice(0, 65) + ')') : '') + ':\n  → ' + bv);
         totalWords += countWords(bv);
       }
     }
     if (filledBlanks.length > 0 || (blankFocused && totalVisibleBlanks > 0)) {
-      var blankText = filledBlanks.slice(0, 60).join('  |  ');
+      var blankText = filledBlanks.slice(0, 40).join('\n');
       fields.push({
         id: 'live_blanks',
-        label: 'Điền khuyết / Chép chính tả (' + filledBlanks.length + '/' + totalVisibleBlanks + ' ô)',
+        label: 'Bài tập gõ câu / dịch (' + filledBlanks.length + '/' + totalVisibleBlanks + ' câu)',
         text: blankText,
         words: countWords(blankText),
         focused: blankFocused
@@ -2761,6 +2897,7 @@
 
     return {
       fields: fields,
+      inputItems: inputItems,
       totalWords: totalWords,
       preview: focusedPreview || fallbackPreview || '',
       answeredCount: answeredCount,
@@ -2860,6 +2997,7 @@
         lastTypingAt: meta.lastTypingAt,
         totalWords: snap.totalWords,
         fields: snap.fields,
+        inputItems: snap.inputItems || [],
         answeredCount: snap.answeredCount,
         totalQuestions: snap.totalQuestions,
         answers: snap.answers,
@@ -2884,6 +3022,7 @@
         ts: fullPayload.tabSwitchCount,
         it: fullPayload.isTyping,
         f: fullPayload.fields,
+        ii: fullPayload.inputItems,
         a: fullPayload.answers,
         sp: fullPayload.speakingStatus,
         ra: fullPayload.recordedAudioCount
@@ -3064,8 +3203,11 @@
     started: false,
     status: 'idle',
     watching: false,
+    liveActive: false,
     drawerOpen: false,
     drawerExpanded: false,
+    inlineEnabled: true,
+    showAnswers: true,
     drawerClass: 'ALL',
     drawerSearch: '',
     client: null,
@@ -3089,7 +3231,7 @@
   function isTeacherLiveViewingAny() {
     var modal = document.getElementById('vsm-teacher-modal');
     var modalLiveOpen = !!(modal && modal.classList.contains('open') && tmState.activeTab === 'live');
-    return !!(tcSiteLive.drawerOpen || modalLiveOpen);
+    return !!(tcSiteLive.liveActive || tcSiteLive.drawerOpen || modalLiveOpen);
   }
 
   function updateTeacherSiteLiveBadges() {
@@ -3098,8 +3240,11 @@
 
     var toggleBtn = document.getElementById('vsm-live-toggle-btn');
     var toggleLbl = document.getElementById('vsm-live-toggle-label');
-    if (toggleBtn) toggleBtn.classList.toggle('is-on', tcSiteLive.drawerOpen);
-    if (toggleLbl) toggleLbl.textContent = tcSiteLive.drawerOpen ? 'Mode LIVE: ĐANG BẬT' : 'Mode LIVE: TẮT';
+    if (toggleBtn) toggleBtn.classList.toggle('is-on', tcSiteLive.liveActive);
+    if (toggleLbl) toggleLbl.textContent = tcSiteLive.liveActive ? 'Mode LIVE: ĐANG BẬT' : 'Mode LIVE: TẮT';
+
+    var miniOnline = document.getElementById('vsm-mini-online-txt');
+    if (miniOnline) miniOnline.textContent = thisSiteCount + ' online';
 
     var fabBadge = document.getElementById('vsm-fab-live-badge');
     if (fabBadge) {
@@ -3128,16 +3273,193 @@
     if (cAll) cAll.textContent = String(allCount);
   }
 
+  function clearInlineQuestionLiveBoxes() {
+    var boxes = document.querySelectorAll('.vsm-inline-live-box');
+    for (var i = 0; i < boxes.length; i++) {
+      if (boxes[i].parentNode) boxes[i].parentNode.removeChild(boxes[i]);
+    }
+  }
+
+  function normLiveAns(s) {
+    return String(s || '')
+      .toLowerCase()
+      .replace(/[.,!?;:'"()]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function getLiveAnswerKeyForInput(inp, card) {
+    try {
+      if (typeof window.VstepGetLiveAnswerKey === 'function' && inp && inp.id) {
+        var k = window.VstepGetLiveAnswerKey(inp.id);
+        if (k && Array.isArray(k.answers) && k.answers.length) return k;
+      }
+    } catch (_) {}
+    // Fallback chung: nếu card có khung đáp án mẫu sẵn trong DOM (vd: PHÒNG VIẾT LUẬN Bước 2 / Luyện viết câu)
+    if (card) {
+      var ansEl = card.querySelector('.sample-answer, .model-answer, .answer-key, .trans-sample, [data-answer]');
+      if (ansEl) {
+        var raw = ansEl.getAttribute('data-answer') || cleanText(ansEl.textContent, 300);
+        if (raw) return { answers: [raw], prompt: '' };
+      }
+    }
+    return null;
+  }
+
+  function syncInlineQuestionLiveBoxes() {
+    if (!tcSiteLive.liveActive || !tcSiteLive.inlineEnabled) {
+      clearInlineQuestionLiveBoxes();
+      return;
+    }
+
+    // Tìm tất cả ô gõ bài tập dạng câu hỏi đang hiển thị trên màn hình của cô
+    var candidates = [];
+    var seenCards = [];
+    var inputs = document.querySelectorAll('input[type="text"], input:not([type]), textarea');
+    for (var i = 0; i < inputs.length; i++) {
+      var el = inputs[i];
+      if (isIgnoredWorkInput(el) || !isVisible(el)) continue;
+      var card = el.closest && el.closest('.quiz-item, .trans-card, .translation-card, .exercise-card, .question-card, .sentence-card, .practice-item');
+      // Bỏ qua khung essay lớn 1 ô duy nhất (đã xem ở bảng bên rồi); chỉ gắn inline cho bài tập dạng nhiều câu hỏi
+      if (!card) continue;
+      if (seenCards.indexOf(card) !== -1) continue;
+      seenCards.push(card);
+      var promptEl = card.querySelector('p, .question-text, .prompt-text, .vi-text, .trans-vi, .sentence-prompt, h3, h4');
+      var promptTxt = promptEl ? cleanText(promptEl.innerText || promptEl.textContent, 140) : '';
+      candidates.push({ el: el, card: card, id: el.id || '', prompt: promptTxt });
+    }
+
+    if (!candidates.length) {
+      clearInlineQuestionLiveBoxes();
+      return;
+    }
+
+    // Lấy danh sách học viên online của trang hiện tại (lọc theo lớp nếu cô đang chọn lớp trong drawer)
+    var thisSiteStudents = Object.keys(tcSiteLive.students).map(function (k) { return tcSiteLive.students[k]; }).filter(function (st) {
+      if (!st) return false;
+      if (!tmState.liveShowAllSites && String(st.siteId || '').toLowerCase() !== String(SITE_ID || '').toLowerCase()) return false;
+      if (tcSiteLive.drawerClass && tcSiteLive.drawerClass !== 'ALL' && String(st.classCode || '').toUpperCase() !== String(tcSiteLive.drawerClass).toUpperCase()) return false;
+      return true;
+    });
+
+    var now = Date.now();
+    for (var c = 0; c < candidates.length; c++) {
+      var item = candidates[c];
+      var ansKey = tcSiteLive.showAnswers ? getLiveAnswerKeyForInput(item.el, item.card) : null;
+      var normCardPrompt = normLiveAns(item.prompt);
+
+      // Tìm tất cả học viên đang gõ / đã gõ đúng câu hỏi này
+      var matches = [];
+      for (var s = 0; s < thisSiteStudents.length; s++) {
+        var st = thisSiteStudents[s];
+        var stItems = Array.isArray(st.inputItems) ? st.inputItems : [];
+        var found = null;
+        for (var j = 0; j < stItems.length; j++) {
+          var si = stItems[j];
+          if (!si) continue;
+          if (item.id && si.id && si.id === item.id) {
+            found = si;
+            break;
+          }
+          if (!found && normCardPrompt && si.prompt && normLiveAns(si.prompt) === normCardPrompt) {
+            found = si;
+          }
+        }
+        if (found) {
+          var stTyping = ((st.lastTypingAt && (now - st.lastTypingAt) < 4200) || (st.isTyping && st.updatedAt && (now - st.updatedAt) < 4500)) && found.focused;
+          var valTrim = String(found.value || '').trim();
+          var autoStatus = found.status || '';
+          if (!autoStatus && valTrim && ansKey && ansKey.answers && ansKey.answers.length) {
+            var nv = normLiveAns(valTrim);
+            var isExact = ansKey.answers.some(function (a) { return normLiveAns(a) === nv; });
+            if (isExact) autoStatus = 'correct';
+            else if (!stTyping && valTrim.length >= 2) autoStatus = 'wrong';
+          }
+          matches.push({
+            studentName: st.studentName,
+            classCode: st.classCode || 'Chưa rõ',
+            value: String(found.value || ''),
+            typing: stTyping,
+            focused: !!found.focused,
+            status: autoStatus
+          });
+        }
+      }
+
+      var ansHtml = '';
+      if (ansKey && ansKey.answers && ansKey.answers.length) {
+        var primary = ansKey.answers[0];
+        var alts = ansKey.answers.slice(1, 4);
+        ansHtml =
+          '<div class="vsm-il-ans">' +
+            '<span class="vsm-il-ans-tag">✅ ĐÁP ÁN ĐẦY ĐỦ</span>' +
+            '<div class="vsm-il-ans-list">' +
+              '<span>' + escHtml(primary) + '</span>' +
+              (alts.length ? '<span class="vsm-il-ans-alt">Hoặc: ' + alts.map(escHtml).join('  •  ') + '</span>' : '') +
+            '</div>' +
+          '</div>';
+      }
+
+      var rowsHtml = '';
+      if (matches.length) {
+        rowsHtml = '<div class="vsm-il-rows">' + matches.map(function (m) {
+          var rowCls = m.typing ? 'typing' : (m.status === 'correct' ? 'correct' : (m.status === 'wrong' ? 'wrong' : ''));
+          var badge = m.typing
+            ? '<span class="vsm-badge vsm-badge-good">✍️ đang gõ…</span>'
+            : (m.status === 'correct'
+              ? '<span class="vsm-badge vsm-badge-good">✅ Khớp đáp án</span>'
+              : (m.status === 'wrong'
+                ? '<span class="vsm-badge vsm-badge-none">⚠️ Chưa khớp</span>'
+                : '<span class="vsm-badge" style="background:#eef2ff;color:#3730a3;">Đang làm</span>'));
+          return '<div class="vsm-il-row ' + rowCls + '">' +
+            '<span class="vsm-il-who"><span>' + (m.typing ? '🟢' : '●') + '</span>' + escHtml(m.studentName) + ' <span class="vsm-badge vsm-badge-cls">' + escHtml(m.classCode) + '</span></span>' +
+            '<span class="vsm-il-val">' +
+              (m.value ? escHtml(m.value) : '<em style="color:#94a3b8;font-weight:500;">(vừa đặt con trỏ vào ô này...)</em>') +
+              (m.typing ? '<span class="vsm-live-caret"></span>' : '') +
+            '</span>' +
+            badge +
+          '</div>';
+        }).join('') + '</div>';
+      } else {
+        rowsHtml = '<div class="vsm-il-empty">👀 Chưa có học viên nào đánh máy câu này (' + thisSiteStudents.length + ' bạn đang online trên trang).</div>';
+      }
+
+      var boxHtml =
+        ansHtml +
+        '<div class="vsm-il-head">' +
+          '<span>🔴 Học viên đang gõ câu này (' + matches.length + ')</span>' +
+        '</div>' +
+        rowsHtml;
+
+      var existing = item.card.querySelector(':scope > .vsm-inline-live-box');
+      if (!existing) {
+        existing = document.createElement('div');
+        existing.className = 'vsm-inline-live-box';
+        item.card.appendChild(existing);
+      }
+      if (existing.getAttribute('data-sig') !== boxHtml) {
+        existing.innerHTML = boxHtml;
+        existing.setAttribute('data-sig', boxHtml);
+      }
+    }
+  }
+
   function toggleTeacherSiteLiveDrawer(open) {
+    tcSiteLive.liveActive = !!open;
     tcSiteLive.drawerOpen = !!open;
     var drawer = document.getElementById('vsm-live-drawer');
+    var miniBar = document.getElementById('vsm-inline-mini-bar');
     if (drawer) drawer.classList.toggle('open', tcSiteLive.drawerOpen);
+    if (miniBar) miniBar.classList.remove('open');
     startTeacherSiteLiveMonitor();
     setTeacherSiteLiveWatching(isTeacherLiveViewingAny());
     updateTeacherSiteLiveBadges();
-    if (tcSiteLive.drawerOpen) {
+    if (tcSiteLive.liveActive) {
       renderTeacherSiteLiveDrawer();
+      syncInlineQuestionLiveBoxes();
       setTimeout(requestTeacherSiteLiveSnapshot, 220);
+    } else {
+      clearInlineQuestionLiveBoxes();
     }
   }
 
@@ -3202,6 +3524,7 @@
   function refreshTeacherLiveViews() {
     updateTeacherSiteLiveBadges();
     if (tcSiteLive.drawerOpen) renderTeacherSiteLiveDrawer();
+    if (tcSiteLive.liveActive) syncInlineQuestionLiveBoxes();
     var modal = document.getElementById('vsm-teacher-modal');
     if (modal && modal.classList.contains('open') && tmState.activeTab === 'live') {
       renderTeacherSiteLiveTab();
@@ -3312,8 +3635,10 @@
 
         if (!tcSiteLive.tickTimer) {
           tcSiteLive.tickTimer = setInterval(function () {
-            if (isTeacherLiveViewingAny() && Object.keys(tcSiteLive.students).length > 0) {
-              refreshTeacherLiveViews();
+            if (isTeacherLiveViewingAny()) {
+              if (Object.keys(tcSiteLive.students).length > 0 || tcSiteLive.liveActive) {
+                refreshTeacherLiveViews();
+              }
             }
           }, 1200);
         }
@@ -3327,7 +3652,9 @@
   function stopTeacherSiteLiveMonitor() {
     tcSiteLive.started = false;
     tcSiteLive.watching = false;
+    tcSiteLive.liveActive = false;
     tcSiteLive.drawerOpen = false;
+    clearInlineQuestionLiveBoxes();
     if (tcSiteLive.tickTimer) {
       clearInterval(tcSiteLive.tickTimer);
       tcSiteLive.tickTimer = null;
