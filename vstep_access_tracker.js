@@ -1668,13 +1668,25 @@
   }
 
   // Đồng bộ ngược 1 lần lịch sử bài làm cũ còn lưu trên trình duyệt của học viên
+  // CHỈ đọc đúng key lịch sử thuộc riêng SITE_ID hiện tại (tuyệt đối không lẫn bài Luận sang trang Thư / Kỹ năng khác)
   function backfillLocalHistoryOnce() {
     if (!sessionState || isMarkedTeacherSession()) return;
-    var doneKey = 'vstep_local_backfill_v1_' + SITE_ID + '_' + stripTones(sessionState.studentName).replace(/\s+/g, '_');
+    var SITE_HISTORY_KEYS = {
+      'vstepwritingpractice-b1': ['writing_history', 'essay_history', 'vstep_essay_history'],
+      'vstepwritingpractice-b2': ['writing_history', 'essay_history', 'vstep_essay_history'],
+      'vstepwritingtask1practice': ['letter_history'],
+      'vstepwritingtask1practice-b1': ['letter_history'],
+      'vstepwritingtask1practice-b2': ['letter_history'],
+      'writingtask1practice-b2nangcao': ['letter_history']
+    };
+    var historyKeys = SITE_HISTORY_KEYS[SITE_ID] || [];
+    if (!historyKeys.length) return;
+
+    var doneKey = 'vstep_local_backfill_v2_' + SITE_ID + '_' + stripTones(sessionState.studentName).replace(/\s+/g, '_');
     if (safeStorageGet(localStorage, doneKey) === '1') return;
     safeStorageSet(localStorage, doneKey, '1');
 
-    var historyKeys = ['letter_history', 'essay_history', 'vstep_essay_history', 'vstep_writing_history', 'writing_history'];
+    var curNameNorm = stripTones(sessionState.studentName);
     var sentCount = 0;
     for (var i = 0; i < historyKeys.length && sentCount < 12; i++) {
       var arr = safeJsonParse(safeStorageGet(localStorage, historyKeys[i]));
@@ -1682,6 +1694,8 @@
       for (var j = 0; j < arr.length && sentCount < 12; j++) {
         var item = arr[j];
         if (!item || typeof item !== 'object') continue;
+        var owner = item.studentName || item.student || item.userName || '';
+        if (owner && stripTones(owner) !== curNameNorm) continue;
         var text = String(item.text || item.essay || item.content || item.letter || '').trim();
         var score = item.score != null ? String(item.score) : '';
         var topic = cleanText(item.topicTitle || item.topic || item.title || item.prompt || SITE_NAME, 220);
