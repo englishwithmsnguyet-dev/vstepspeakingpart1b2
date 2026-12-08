@@ -1145,6 +1145,37 @@
       '.vsm-il-who{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:#0f172a;font-size:12.5px;white-space:nowrap;}',
       '.vsm-il-val{flex:1;min-width:180px;font-size:13.5px;font-weight:600;color:#1e293b;word-break:break-word;line-height:1.45;}',
       '.vsm-il-empty{font-size:12px;color:#64748b;font-style:italic;}',
+      '.vsm-stage-ta-hidden{display:none!important;}',
+      '#vsm-live-stage-bar{flex-shrink:0;margin-bottom:10px;border-radius:12px;border:1.5px solid #c7d2fe;background:linear-gradient(135deg,#eef2ff,#f8fafc);padding:10px 12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;display:flex;flex-direction:column;gap:8px;box-shadow:0 4px 14px rgba(79,70,229,0.09);}',
+      '.vsm-sb-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}',
+      '.vsm-sb-brand{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;color:#312e81;letter-spacing:.02em;}',
+      '.vsm-sb-pill-live{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:#e11d48;color:#fff;font-size:11px;font-weight:800;}',
+      '.vsm-sb-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
+      '.vsm-sb-btn{border:1px solid #cbd5e1;background:#ffffff;color:#334155;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .14s ease;}',
+      '.vsm-sb-btn:hover{border-color:#818cf8;color:#312e81;background:#eef2ff;}',
+      '.vsm-sb-btn.active{background:#4f46e5;color:#ffffff;border-color:#4f46e5;box-shadow:0 3px 10px rgba(79,70,229,0.28);}',
+      '.vsm-sb-btn.anon-on{background:#0f172a;color:#fef08a;border-color:#0f172a;}',
+      '.vsm-sb-students{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
+      '.vsm-sb-st{border:1.5px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .14s ease;}',
+      '.vsm-sb-st:hover{border-color:#6366f1;background:#f5f3ff;}',
+      '.vsm-sb-st.active{background:linear-gradient(135deg,#4338ca,#6366f1);color:#ffffff;border-color:#4338ca;box-shadow:0 4px 12px rgba(79,70,229,0.3);}',
+      '.vsm-sb-st.typing{border-color:#10b981;}',
+      '.vsm-sb-st.away{border-color:#fb7185;}',
+      '.vsm-sb-st .wc{font-size:11px;opacity:.85;font-weight:800;}',
+      '#vsm-live-stage-canvas{width:100%;min-height:260px;flex:1;display:flex;flex-direction:column;border-radius:14px;border:2px solid #818cf8;background:#ffffff;overflow:hidden;box-shadow:0 8px 26px rgba(79,70,229,0.1);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}',
+      '#vsm-live-stage-canvas.typing{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,0.14),0 8px 26px rgba(16,185,129,0.12);}',
+      '#vsm-live-stage-canvas.away{border-color:#fb7185;}',
+      '.vsm-sc-head{padding:10px 14px;background:linear-gradient(135deg,#f8fafc,#eef2ff);border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}',
+      '.vsm-sc-who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;font-weight:800;color:#0f172a;}',
+      '.vsm-sc-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
+      '.vsm-sc-paper{flex:1;padding:18px 22px;background:#fffefb;color:#0f172a;font-family:Georgia,"Times New Roman",serif;line-height:1.78;white-space:pre-wrap;word-break:break-word;overflow-y:auto;min-height:290px;max-height:560px;}',
+      '.vsm-sc-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:36px 20px;color:#475569;gap:8px;min-height:280px;background:#f8fafc;}',
+      '.vsm-sc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;padding:12px;background:#f1f5f9;max-height:600px;overflow-y:auto;flex:1;align-content:start;}',
+      '.vsm-sc-gcard{background:#ffffff;border:1.5px solid #cbd5e1;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 2px 8px rgba(15,23,42,0.05);}',
+      '.vsm-sc-gcard.typing{border-color:#10b981;box-shadow:0 0 0 2px rgba(16,185,129,0.16);}',
+      '.vsm-sc-gcard.away{border-color:#fb7185;}',
+      '.vsm-sc-ghead{padding:8px 11px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12.5px;}',
+      '.vsm-sc-gbody{padding:11px 13px;font-family:Georgia,"Times New Roman",serif;font-size:14px;line-height:1.65;color:#0f172a;white-space:pre-wrap;word-break:break-word;min-height:150px;max-height:250px;overflow-y:auto;background:#fffefb;}',
       '#vsm-inline-mini-bar{position:fixed;top:12px;right:14px;z-index:2147483550;display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:rgba(30,27,75,0.95);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12px;font-weight:700;box-shadow:0 10px 28px rgba(15,23,42,0.34);border:1px solid rgba(255,255,255,0.2);backdrop-filter:blur(8px);}',
       '#vsm-inline-mini-bar.open{display:inline-flex;}',
       '#vsm-teacher-modal{position:fixed;inset:0;z-index:2147483630;background:rgba(15,23,42,0.62);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;}',
@@ -2685,7 +2716,7 @@
     var cls = String(el.className || '').toLowerCase();
     var type = String(el.type || '').toLowerCase();
     if (type === 'password' || type === 'email' || type === 'search' || type === 'hidden' || type === 'checkbox' || type === 'file' || type === 'number' || type === 'date') return true;
-    if (/teacher-feedback|backup|import|export|json|login|gateway|student-name|student-class|studentname|studentclass|class-pw|password|email|search|filter|unlock/.test(id + ' ' + nm)) {
+    if (/teacher-feedback|comment-input|teacher-comment|backup|import|export|json|login|gateway|student-name|student-class|studentname|studentclass|class-pw|password|email|search|filter|unlock/.test(id + ' ' + nm + ' ' + cls)) {
       return true;
     }
     if (/login|auth|search|vocab-search/.test(cls)) return true;
@@ -2964,6 +2995,26 @@
     };
   }
 
+  function detectCurrentTopicTitle() {
+    var sels = [
+      '#workspace-topic-title', '#topic-title', '#lesson-title', '#current-topic-title',
+      '#practice-title', '#test-title', '#exam-title'
+    ];
+    for (var i = 0; i < sels.length; i++) {
+      var el = document.querySelector(sels[i]);
+      if (el && isVisible(el)) {
+        var txt = cleanText(el.innerText || el.textContent, 100);
+        if (txt && !isGenericLabel(txt)) return txt;
+      }
+    }
+    try {
+      var decodedPath = decodeURIComponent(location.pathname || '');
+      var mTest = decodedPath.match(/test\s*0*(\d+)/i);
+      if (mTest) return 'Test ' + String(mTest[1]).padStart(2, '0');
+    } catch (_) {}
+    return '';
+  }
+
   function buildLivePresencePayload(snapshot) {
     var snap = snapshot || collectLiveWorkSnapshot();
     var now = Date.now();
@@ -2980,6 +3031,7 @@
       siteName: SITE_NAME,
       siteUrl: location.href,
       skill: inferSiteSkill(),
+      topicTitle: cleanText(detectCurrentTopicTitle(), 100),
       content: cleanText(currentContent, 140),
       result: cleanText(sessionState.result || detectCurrentResult() || '', 160),
       startTime: sessionState.startTime || '',
@@ -3045,6 +3097,7 @@
         siteName: meta.siteName,
         siteUrl: meta.siteUrl,
         skill: meta.skill,
+        topicTitle: meta.topicTitle || '',
         content: meta.content,
         result: meta.result,
         durationSec: meta.durationSec,
@@ -3292,6 +3345,15 @@
     drawerExpanded: false,
     inlineEnabled: true,
     showAnswers: true,
+    stageEnabled: true,
+    stageMode: 'mirror', // mirror | grid | own
+    stageTopicOnly: true,
+    stageAnon: false,
+    stageSelectedSid: '',
+    stageFontSize: 16,
+    stageMountedTa: null,
+    anonMap: {},
+    anonSeq: 0,
     drawerClass: 'ALL',
     drawerSearch: '',
     client: null,
@@ -3541,22 +3603,406 @@
     }
   }
 
+  function getAnonLabel(sid) {
+    if (!tcSiteLive.anonMap[sid]) {
+      tcSiteLive.anonSeq++;
+      tcSiteLive.anonMap[sid] = 'Học viên #' + tcSiteLive.anonSeq;
+    }
+    return tcSiteLive.anonMap[sid];
+  }
+
+  function findMainWritingEditor() {
+    var prioritySelectors = [
+      '#essay-textarea', '#letter-textarea', '#textarea-task1', '#textarea-task2',
+      '#writing-textarea', '#fullPracticeInput', '#recitationInput',
+      'textarea.writing-textarea', 'textarea.writing-editor'
+    ];
+    for (var i = 0; i < prioritySelectors.length; i++) {
+      var list = document.querySelectorAll(prioritySelectors[i]);
+      for (var j = 0; j < list.length; j++) {
+        var ta = list[j];
+        if (!ta || isIgnoredWorkInput(ta)) continue;
+        if (ta.closest && ta.closest('.quiz-item, .trans-card, .trans-card-clean, .translation-card, .exercise-card, .question-card, .sentence-card')) continue;
+        var vis = ta.classList.contains('vsm-stage-ta-hidden')
+          ? (ta.parentElement && isVisible(ta.parentElement))
+          : isVisible(ta);
+        if (vis) return ta;
+      }
+    }
+    return null;
+  }
+
+  function clearMainWritingLiveStage() {
+    var bar = document.getElementById('vsm-live-stage-bar');
+    if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+    var canvas = document.getElementById('vsm-live-stage-canvas');
+    if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    var hiddenTas = document.querySelectorAll('textarea.vsm-stage-ta-hidden');
+    for (var i = 0; i < hiddenTas.length; i++) {
+      hiddenTas[i].classList.remove('vsm-stage-ta-hidden');
+    }
+    tcSiteLive.stageMountedTa = null;
+  }
+
+  function doesStudentMatchTeacherTopic(st, teacherTopic) {
+    if (!teacherTopic) return true;
+    var nt = stripTones(teacherTopic);
+    if (!nt || nt.length < 2) return true;
+    var hay = stripTones([st.topicTitle || '', st.content || '', decodeURIComponent(st.siteUrl || '')].join(' '));
+    if (hay.indexOf(nt) !== -1) return true;
+    // Khớp Test XX (vd "test 07" <-> "test 7")
+    var mT = nt.match(/test\s*0*(\d+)/);
+    if (mT) {
+      var num = String(parseInt(mT[1], 10));
+      var re = new RegExp('test\\s*0*' + num + '(?:\\b|\\D)');
+      if (re.test(hay)) return true;
+    }
+    return false;
+  }
+
+  function getStageFieldForEditor(st, ta) {
+    var fields = Array.isArray(st.fields) ? st.fields : [];
+    var taId = String((ta && ta.id) || '').toLowerCase();
+    if (fields.length) {
+      if (taId) {
+        for (var i = 0; i < fields.length; i++) {
+          if (String(fields[i].id || '').toLowerCase() === taId) return fields[i];
+        }
+        if (/task1|letter/.test(taId)) {
+          for (var j = 0; j < fields.length; j++) {
+            if (/task\s*0?1|letter|thư/i.test((fields[j].id || '') + ' ' + (fields[j].label || ''))) return fields[j];
+          }
+        }
+        if (/task2|essay/.test(taId)) {
+          for (var k = 0; k < fields.length; k++) {
+            if (/task\s*0?2|essay|luận/i.test((fields[k].id || '') + ' ' + (fields[k].label || ''))) return fields[k];
+          }
+        }
+      }
+      for (var f = 0; f < fields.length; f++) {
+        if (fields[f].focused) return fields[f];
+      }
+      var best = fields[0];
+      for (var m = 1; m < fields.length; m++) {
+        if ((fields[m].words || 0) > (best.words || 0)) best = fields[m];
+      }
+      return best;
+    }
+    return {
+      id: taId || 'live',
+      label: 'Bài viết',
+      text: st.preview || '',
+      words: st.totalWords || 0,
+      focused: !!st.isTyping
+    };
+  }
+
+  function syncMainWritingLiveStage() {
+    if (!tcSiteLive.liveActive || !tcSiteLive.stageEnabled) {
+      clearMainWritingLiveStage();
+      return;
+    }
+
+    var ta = findMainWritingEditor();
+    if (!ta || !ta.parentElement) {
+      clearMainWritingLiveStage();
+      return;
+    }
+
+    if (tcSiteLive.stageMountedTa && tcSiteLive.stageMountedTa !== ta) {
+      clearMainWritingLiveStage();
+    }
+    tcSiteLive.stageMountedTa = ta;
+
+    var bar = document.getElementById('vsm-live-stage-bar');
+    if (!bar || bar.parentElement !== ta.parentElement) {
+      if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+      bar = document.createElement('div');
+      bar.id = 'vsm-live-stage-bar';
+      ta.parentElement.insertBefore(bar, ta);
+      bar.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-stage-act]') : null;
+        if (!btn) return;
+        var act = btn.getAttribute('data-stage-act');
+        if (act === 'mode') {
+          tcSiteLive.stageMode = btn.getAttribute('data-val') || 'mirror';
+          syncMainWritingLiveStage();
+        } else if (act === 'select') {
+          tcSiteLive.stageSelectedSid = btn.getAttribute('data-sid') || '';
+          if (tcSiteLive.stageMode === 'own') tcSiteLive.stageMode = 'mirror';
+          syncMainWritingLiveStage();
+        } else if (act === 'anon') {
+          tcSiteLive.stageAnon = !tcSiteLive.stageAnon;
+          syncMainWritingLiveStage();
+        } else if (act === 'topic') {
+          tcSiteLive.stageTopicOnly = (btn.getAttribute('data-val') === '1');
+          syncMainWritingLiveStage();
+        } else if (act === 'drawer') {
+          tcSiteLive.drawerOpen = !tcSiteLive.drawerOpen;
+          var dr = document.getElementById('vsm-live-drawer');
+          var mb = document.getElementById('vsm-inline-mini-bar');
+          if (dr) dr.classList.toggle('open', tcSiteLive.drawerOpen);
+          if (mb) mb.classList.toggle('open', !tcSiteLive.drawerOpen && tcSiteLive.liveActive);
+          if (tcSiteLive.drawerOpen) renderTeacherSiteLiveDrawer();
+          syncMainWritingLiveStage();
+        } else if (act === 'ping') {
+          requestTeacherSiteLiveSnapshot();
+        } else if (act === 'off') {
+          toggleTeacherSiteLiveDrawer(false);
+        }
+      });
+    }
+
+    var canvas = document.getElementById('vsm-live-stage-canvas');
+    if (!canvas || canvas.parentElement !== ta.parentElement) {
+      if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      canvas = document.createElement('div');
+      canvas.id = 'vsm-live-stage-canvas';
+      ta.parentElement.insertBefore(canvas, ta);
+      canvas.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-canvas-act]') : null;
+        if (!btn) return;
+        var act = btn.getAttribute('data-canvas-act');
+        if (act === 'zoom') {
+          tcSiteLive.stageSelectedSid = btn.getAttribute('data-sid') || '';
+          tcSiteLive.stageMode = 'mirror';
+          syncMainWritingLiveStage();
+        } else if (act === 'font-dec') {
+          tcSiteLive.stageFontSize = Math.max(13, tcSiteLive.stageFontSize - 2);
+          syncMainWritingLiveStage();
+        } else if (act === 'font-inc') {
+          tcSiteLive.stageFontSize = Math.min(24, tcSiteLive.stageFontSize + 2);
+          syncMainWritingLiveStage();
+        } else if (act === 'copy') {
+          var sid = btn.getAttribute('data-sid');
+          var stObj = tcSiteLive.students[sid];
+          var fld = stObj ? getStageFieldForEditor(stObj, ta) : null;
+          if (fld && fld.text) {
+            try {
+              navigator.clipboard.writeText(fld.text).then(function () {
+                btn.textContent = '✅ Đã copy';
+                setTimeout(function () { btn.textContent = '📋 Copy'; }, 1400);
+              });
+            } catch (_) {}
+          }
+        } else if (act === 'show-all-topic') {
+          tcSiteLive.stageTopicOnly = false;
+          syncMainWritingLiveStage();
+        } else if (act === 'own') {
+          tcSiteLive.stageMode = 'own';
+          syncMainWritingLiveStage();
+        }
+      });
+    }
+
+    var now = Date.now();
+    var teacherTopic = detectCurrentTopicTitle();
+    var sitePool = Object.keys(tcSiteLive.students).map(function (k) { return tcSiteLive.students[k]; }).filter(function (st) {
+      if (!st) return false;
+      if (String(st.siteId || '').toLowerCase() !== String(SITE_ID || '').toLowerCase()) return false;
+      if (tcSiteLive.drawerClass && tcSiteLive.drawerClass !== 'ALL' && String(st.classCode || '').toUpperCase() !== String(tcSiteLive.drawerClass).toUpperCase()) return false;
+      return true;
+    });
+    var topicPool = teacherTopic ? sitePool.filter(function (st) { return doesStudentMatchTeacherTopic(st, teacherTopic); }) : sitePool;
+    var activePool = (tcSiteLive.stageTopicOnly && teacherTopic) ? topicPool : sitePool;
+
+    activePool.sort(function (a, b) {
+      var aTyp = ((a.lastTypingAt && (now - a.lastTypingAt) < 4200) || (a.isTyping && (now - (a.updatedAt || 0)) < 4500)) ? 1 : 0;
+      var bTyp = ((b.lastTypingAt && (now - b.lastTypingAt) < 4200) || (b.isTyping && (now - (b.updatedAt || 0)) < 4500)) ? 1 : 0;
+      if (aTyp !== bTyp) return bTyp - aTyp;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+
+    // Giữ nguyên học viên đang chọn; nếu chưa chọn hoặc học viên đã rời khỏi danh sách -> tự chọn bạn đầu tiên
+    var selectedSt = null;
+    for (var s = 0; s < activePool.length; s++) {
+      if (activePool[s].sessionId === tcSiteLive.stageSelectedSid) {
+        selectedSt = activePool[s];
+        break;
+      }
+    }
+    if (!selectedSt && activePool.length) {
+      selectedSt = activePool[0];
+      tcSiteLive.stageSelectedSid = selectedSt.sessionId;
+    }
+
+    var displayName = function (st) {
+      return tcSiteLive.stageAnon ? getAnonLabel(st.sessionId) : st.studentName;
+    };
+
+    var topicBtnsHtml = teacherTopic
+      ? ('<button type="button" class="vsm-sb-btn ' + (tcSiteLive.stageTopicOnly ? 'active' : '') + '" data-stage-act="topic" data-val="1">🎯 Đúng đề này (' + topicPool.length + ')</button>' +
+         '<button type="button" class="vsm-sb-btn ' + (!tcSiteLive.stageTopicOnly ? 'active' : '') + '" data-stage-act="topic" data-val="0">🌐 Cả trang (' + sitePool.length + ')</button>')
+      : '';
+
+    var stPillsHtml = activePool.length
+      ? activePool.map(function (st) {
+          var isSel = selectedSt && selectedSt.sessionId === st.sessionId && tcSiteLive.stageMode === 'mirror';
+          var isTyp = (st.lastTypingAt && (now - st.lastTypingAt) < 4200) || (st.isTyping && st.updatedAt && (now - st.updatedAt) < 4500);
+          var isAway = st.tabVisible === false;
+          var fld = getStageFieldForEditor(st, ta);
+          var dot = isAway ? '⚠️' : (isTyp ? '🟢' : '●');
+          return '<button type="button" class="vsm-sb-st ' + (isSel ? 'active' : '') + ' ' + (isTyp ? 'typing' : (isAway ? 'away' : '')) + '" data-stage-act="select" data-sid="' + escHtml(st.sessionId) + '">' +
+            '<span>' + dot + '</span>' +
+            '<span>' + escHtml(displayName(st)) + '</span>' +
+            '<span class="wc">(' + (fld.words || 0) + ' từ)</span>' +
+          '</button>';
+        }).join('')
+      : '<span style="font-size:12px;color:#64748b;font-style:italic;">👀 Đang chờ học viên mở đề và bắt đầu gõ…</span>';
+
+    var barHtml =
+      '<div class="vsm-sb-top">' +
+        '<div class="vsm-sb-brand">' +
+          '<span class="vsm-sb-pill-live"><span class="vsm-live-dot"></span> LIVE TRÊN ĐỀ</span>' +
+          (teacherTopic ? ('<span>' + escHtml(teacherTopic) + '</span>') : '') +
+        '</div>' +
+        '<div class="vsm-sb-controls">' +
+          topicBtnsHtml +
+          '<button type="button" class="vsm-sb-btn ' + (tcSiteLive.stageMode === 'mirror' ? 'active' : '') + '" data-stage-act="mode" data-val="mirror">📺 Chiếu 1 bạn</button>' +
+          '<button type="button" class="vsm-sb-btn ' + (tcSiteLive.stageMode === 'grid' ? 'active' : '') + '" data-stage-act="mode" data-val="grid">🧩 Xem lưới (' + activePool.length + ')</button>' +
+          '<button type="button" class="vsm-sb-btn ' + (tcSiteLive.stageAnon ? 'anon-on' : '') + '" data-stage-act="anon" title="Ẩn tên thật thành Học viên #1, #2 khi chiếu cho cả lớp xem">🎭 ' + (tcSiteLive.stageAnon ? 'Đang ẩn tên' : 'Ẩn tên') + '</button>' +
+          '<button type="button" class="vsm-sb-btn ' + (tcSiteLive.stageMode === 'own' ? 'active' : '') + '" data-stage-act="mode" data-val="own">✍️ Tự cô gõ</button>' +
+          '<button type="button" class="vsm-sb-btn" data-stage-act="drawer">' + (tcSiteLive.drawerOpen ? '🙈 Ẩn bảng bên' : '◧ Bảng bên') + '</button>' +
+          '<button type="button" class="vsm-sb-btn" data-stage-act="ping" title="Đồng bộ bài viết ngay">⚡</button>' +
+          '<button type="button" class="vsm-sb-btn" style="background:#e11d48;color:#fff;border-color:#e11d48;" data-stage-act="off" title="Tắt chế độ LIVE">⏹ Tắt</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="vsm-sb-students">' + stPillsHtml + '</div>';
+
+    if (bar.getAttribute('data-sig') !== barHtml) {
+      bar.innerHTML = barHtml;
+      bar.setAttribute('data-sig', barHtml);
+    }
+
+    if (tcSiteLive.stageMode === 'own') {
+      ta.classList.remove('vsm-stage-ta-hidden');
+      canvas.style.display = 'none';
+      return;
+    }
+
+    ta.classList.add('vsm-stage-ta-hidden');
+    canvas.style.display = 'flex';
+
+    var canvasHtml = '';
+    var canvasCls = '';
+
+    if (!activePool.length) {
+      canvasHtml =
+        '<div class="vsm-sc-empty">' +
+          '<div style="font-size:32px;">📺</div>' +
+          '<strong style="font-size:15px;color:#0f172a;">Chưa có học viên nào đang làm ' + (teacherTopic && tcSiteLive.stageTopicOnly ? ('đề "' + escHtml(teacherTopic) + '"') : 'trên trang này') + '</strong>' +
+          '<div style="font-size:13px;color:#64748b;max-width:520px;line-height:1.55;">Ngay khi học viên gõ chữ trên máy của các bạn, bài viết sẽ chạy trực tiếp ngay tại khung này để cô xem và sửa trực tiếp.</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px;">' +
+            (tcSiteLive.stageTopicOnly && sitePool.length > 0
+              ? '<button type="button" class="vsm-sb-btn active" data-canvas-act="show-all-topic">🌐 Xem ' + sitePool.length + ' bạn đang học đề khác trên trang này</button>'
+              : '') +
+            '<button type="button" class="vsm-sb-btn" data-canvas-act="own">✍️ Chuyển sang khung tự cô gõ</button>' +
+          '</div>' +
+        '</div>';
+    } else if (tcSiteLive.stageMode === 'grid') {
+      canvasHtml = '<div class="vsm-sc-grid">' + activePool.map(function (st) {
+        var fld = getStageFieldForEditor(st, ta);
+        var isTyp = (st.lastTypingAt && (now - st.lastTypingAt) < 4200) || (st.isTyping && st.updatedAt && (now - st.updatedAt) < 4500);
+        var isAway = st.tabVisible === false;
+        var stBadge = isAway
+          ? '<span class="vsm-badge" style="background:#e11d48;color:#fff;">⚠️ Rời tab</span>'
+          : (isTyp
+            ? '<span class="vsm-badge vsm-badge-good">✍️ đang gõ…</span>'
+            : '<span class="vsm-badge" style="background:#eef2ff;color:#3730a3;">' + (fld.words || 0) + ' từ</span>');
+        return '<div class="vsm-sc-gcard ' + (isAway ? 'away' : (isTyp ? 'typing' : '')) + '">' +
+          '<div class="vsm-sc-ghead">' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              '<strong style="color:#0f172a;">' + escHtml(displayName(st)) + '</strong>' +
+              (!tcSiteLive.stageAnon ? '<span class="vsm-badge vsm-badge-cls">' + escHtml(st.classCode || 'Chưa rõ') + '</span>' : '') +
+              stBadge +
+            '</div>' +
+            '<button type="button" class="vsm-sb-btn" style="padding:3px 8px;font-size:11.5px;" data-canvas-act="zoom" data-sid="' + escHtml(st.sessionId) + '">🔍 Phóng to</button>' +
+          '</div>' +
+          '<div class="vsm-sc-gbody" data-stage-scroll="' + escHtml(st.sessionId) + '">' +
+            (fld.text
+              ? (escHtml(fld.text) + (isTyp ? '<span class="vsm-live-caret"></span>' : ''))
+              : '<em style="color:#94a3b8;">' + escHtml(st.currentStep || '👀 Học viên đang đọc đề / chuẩn bị gõ...') + '</em>') +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    } else if (selectedSt) {
+      var sfld = getStageFieldForEditor(selectedSt, ta);
+      var sTyp = (selectedSt.lastTypingAt && (now - selectedSt.lastTypingAt) < 4200) || (selectedSt.isTyping && selectedSt.updatedAt && (now - selectedSt.updatedAt) < 4500);
+      var sAway = selectedSt.tabVisible === false;
+      canvasCls = sAway ? 'away' : (sTyp ? 'typing' : '');
+      var sPill = sAway
+        ? '<span class="vsm-badge" style="background:#e11d48;color:#fff;">⚠️ ĐANG RỜI TAB</span>'
+        : (sTyp
+          ? '<span class="vsm-badge vsm-badge-good">✍️ Đang gõ trực tiếp…</span>'
+          : '<span class="vsm-badge vsm-badge-good">● Đang trên trang</span>');
+
+      canvasHtml =
+        '<div class="vsm-sc-head">' +
+          '<div class="vsm-sc-who">' +
+            '<span>' + (tcSiteLive.stageAnon ? '🎭' : '👤') + ' ' + escHtml(displayName(selectedSt)) + '</span>' +
+            (!tcSiteLive.stageAnon ? '<span class="vsm-badge vsm-badge-cls">' + escHtml(selectedSt.classCode || 'Chưa rõ') + '</span>' : '') +
+            sPill +
+            '<span class="vsm-badge" style="background:#eef2ff;color:#3730a3;font-size:12px;">📝 ' + (sfld.words || 0) + ' từ</span>' +
+            (selectedSt.topicTitle ? '<span style="font-size:12px;color:#64748b;font-weight:600;">📌 ' + escHtml(selectedSt.topicTitle) + '</span>' : '') +
+          '</div>' +
+          '<div class="vsm-sc-tools">' +
+            '<button type="button" class="vsm-sb-btn" style="padding:4px 8px;" data-canvas-act="font-dec" title="Giảm cỡ chữ">A-</button>' +
+            '<button type="button" class="vsm-sb-btn" style="padding:4px 8px;" data-canvas-act="font-inc" title="Tăng cỡ chữ chiếu lớp">A+</button>' +
+            (sfld.text ? '<button type="button" class="vsm-sb-btn" style="padding:4px 9px;" data-canvas-act="copy" data-sid="' + escHtml(selectedSt.sessionId) + '">📋 Copy</button>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="vsm-sc-paper" data-stage-scroll="' + escHtml(selectedSt.sessionId) + '" style="font-size:' + tcSiteLive.stageFontSize + 'px;">' +
+          (sfld.text
+            ? (escHtml(sfld.text) + (sTyp ? '<span class="vsm-live-caret"></span>' : ''))
+            : '<div style="color:#64748b;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;font-size:14px;">' +
+                '<div style="font-weight:700;color:#4338ca;margin-bottom:6px;">📍 ' + escHtml(selectedSt.currentStep || 'Đang ở phòng viết bài') + '</div>' +
+                '<div>👀 Học viên chưa bắt đầu gõ vào ô bài viết. Ngay khi bạn gõ chữ đầu tiên, nội dung sẽ hiện trực tiếp tại đây!</div>' +
+                (selectedSt.lastAction ? '<div style="margin-top:8px;font-size:12.5px;color:#475569;">Thao tác gần nhất: ' + escHtml(selectedSt.lastAction) + '</div>' : '') +
+              '</div>') +
+        '</div>';
+    }
+
+    canvas.className = canvasCls;
+    if (canvas.getAttribute('data-sig') !== canvasHtml) {
+      // Giữ vị trí cuộn nếu giáo viên đang cuộn đọc đoạn trên; tự cuộn đáy nếu đang ở gần đáy
+      var scrollSnap = {};
+      canvas.querySelectorAll('[data-stage-scroll]').forEach(function (box) {
+        var k = box.getAttribute('data-stage-scroll');
+        var nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 48;
+        scrollSnap[k] = nearBottom ? 'BOTTOM' : box.scrollTop;
+      });
+      canvas.innerHTML = canvasHtml;
+      canvas.setAttribute('data-sig', canvasHtml);
+      canvas.querySelectorAll('[data-stage-scroll]').forEach(function (box) {
+        var k = box.getAttribute('data-stage-scroll');
+        if (scrollSnap[k] === 'BOTTOM' || scrollSnap[k] == null) {
+          box.scrollTop = box.scrollHeight;
+        } else {
+          box.scrollTop = scrollSnap[k];
+        }
+      });
+    }
+  }
+
   function toggleTeacherSiteLiveDrawer(open) {
     tcSiteLive.liveActive = !!open;
-    tcSiteLive.drawerOpen = !!open;
+    var hasMainEditor = !!(open && tcSiteLive.stageEnabled && findMainWritingEditor());
+    tcSiteLive.drawerOpen = !!(open && !hasMainEditor);
     var drawer = document.getElementById('vsm-live-drawer');
     var miniBar = document.getElementById('vsm-inline-mini-bar');
     if (drawer) drawer.classList.toggle('open', tcSiteLive.drawerOpen);
-    if (miniBar) miniBar.classList.remove('open');
+    if (miniBar) miniBar.classList.toggle('open', !!(open && hasMainEditor));
     startTeacherSiteLiveMonitor();
     setTeacherSiteLiveWatching(isTeacherLiveViewingAny());
     updateTeacherSiteLiveBadges();
     if (tcSiteLive.liveActive) {
-      renderTeacherSiteLiveDrawer();
+      if (tcSiteLive.drawerOpen) renderTeacherSiteLiveDrawer();
       syncInlineQuestionLiveBoxes();
+      syncMainWritingLiveStage();
       setTimeout(requestTeacherSiteLiveSnapshot, 220);
     } else {
       clearInlineQuestionLiveBoxes();
+      clearMainWritingLiveStage();
     }
   }
 
@@ -3621,7 +4067,10 @@
   function refreshTeacherLiveViews() {
     updateTeacherSiteLiveBadges();
     if (tcSiteLive.drawerOpen) renderTeacherSiteLiveDrawer();
-    if (tcSiteLive.liveActive) syncInlineQuestionLiveBoxes();
+    if (tcSiteLive.liveActive) {
+      syncInlineQuestionLiveBoxes();
+      syncMainWritingLiveStage();
+    }
     var modal = document.getElementById('vsm-teacher-modal');
     if (modal && modal.classList.contains('open') && tmState.activeTab === 'live') {
       renderTeacherSiteLiveTab();
@@ -3795,6 +4244,7 @@
     tcSiteLive.liveActive = false;
     tcSiteLive.drawerOpen = false;
     clearInlineQuestionLiveBoxes();
+    clearMainWritingLiveStage();
     if (tcSiteLive.tickTimer) {
       clearInterval(tcSiteLive.tickTimer);
       tcSiteLive.tickTimer = null;
@@ -3924,6 +4374,11 @@
               ? '<span class="vsm-badge vsm-badge-low">💤 Đứng yên ' + formatSiteLiveDur(idleSec) + '</span>'
               : '<span class="vsm-badge vsm-badge-good">● Đang trên trang</span>'))));
 
+    var canProject = !!findMainWritingEditor();
+    var projectBtnHtml = canProject
+      ? '<button type="button" class="vsm-live-project-btn" data-proj-sid="' + escHtml(st.sessionId) + '" style="border:none;background:#4f46e5;color:#fff;border-radius:7px;padding:3px 9px;font-size:11.5px;font-weight:700;cursor:pointer;">📺 Chiếu lên khung viết</button>'
+      : '';
+
     return '<div class="vsm-live-card ' + (isAway || isRecording ? 'away' : (isTyping ? 'typing' : '')) + '">' +
       '<div class="vsm-sub-top">' +
         '<div>' +
@@ -3933,6 +4388,7 @@
           '<div style="font-size:12.5px;color:#475569;margin-top:4px;">📌 ' + escHtml(st.content || 'Đang mở trang học') + ' · 💻 ' + escHtml(st.device || '') + '</div>' +
         '</div>' +
         '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+          projectBtnHtml +
           statusPill +
           '<span class="vsm-badge" style="background:#f1f5f9;color:#0f172a;">⏱ ' + durStr + '</span>' +
           '<span class="vsm-badge ' + (st.tabSwitchCount > 0 ? 'vsm-badge-none' : '') + '" style="' + (st.tabSwitchCount > 0 ? '' : 'background:#f8fafc;color:#64748b;border:1px solid #e2e8f0;') + '">Rời tab: ' + (st.tabSwitchCount || 0) + '</span>' +
@@ -3957,6 +4413,22 @@
             setTimeout(function () { btn.textContent = '📋 Copy'; }, 1400);
           });
         } catch (_) {}
+      });
+    });
+    rootEl.querySelectorAll('.vsm-live-project-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var sid = btn.getAttribute('data-proj-sid');
+        if (!sid) return;
+        tcSiteLive.stageEnabled = true;
+        tcSiteLive.stageMode = 'mirror';
+        tcSiteLive.stageSelectedSid = sid;
+        tcSiteLive.stageTopicOnly = false;
+        tcSiteLive.drawerOpen = false;
+        var dr = document.getElementById('vsm-live-drawer');
+        var mb = document.getElementById('vsm-inline-mini-bar');
+        if (dr) dr.classList.remove('open');
+        if (mb && tcSiteLive.liveActive) mb.classList.add('open');
+        syncMainWritingLiveStage();
       });
     });
     rootEl.querySelectorAll('.vsm-play-live-btn').forEach(function (btn) {
