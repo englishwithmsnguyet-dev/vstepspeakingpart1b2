@@ -1176,6 +1176,35 @@
       '.vsm-sc-gcard.away{border-color:#fb7185;}',
       '.vsm-sc-ghead{padding:8px 11px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12.5px;}',
       '.vsm-sc-gbody{padding:11px 13px;font-family:Georgia,"Times New Roman",serif;font-size:14px;line-height:1.65;color:#0f172a;white-space:pre-wrap;word-break:break-word;min-height:150px;max-height:250px;overflow-y:auto;background:#fffefb;}',
+      '.vsm-blue-line{display:block;color:#1d4ed8!important;background:#eff6ff;border-left:3.5px solid #2563eb;padding:3px 10px;margin:4px 0;border-radius:0 8px 8px 0;font-weight:700;}',
+      '.vsm-blue-span{color:#1d4ed8!important;background:#dbeafe;padding:0 4px;border-radius:4px;font-weight:700;}',
+      '.vsm-del-span{color:#94a3b8;text-decoration:line-through;font-size:0.94em;margin-right:2px;}',
+      '#vsm-stage-coach-bar{flex-shrink:0;margin-bottom:10px;border-radius:12px;border:1.5px solid #bfdbfe;background:linear-gradient(135deg,#eff6ff,#f8fafc);padding:9px 12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;display:none;flex-direction:column;gap:8px;box-shadow:0 3px 12px rgba(37,99,235,0.08);}',
+      '#vsm-stage-coach-bar.open{display:flex;}',
+      '.vsm-cb-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
+      '.vsm-cb-chip{border:1px solid #bfdbfe;background:#ffffff;color:#1e40af;border-radius:999px;padding:4px 10px;font-size:11.8px;font-weight:700;cursor:pointer;transition:all .14s ease;}',
+      '.vsm-cb-chip:hover{background:#2563eb;color:#ffffff;border-color:#2563eb;}',
+      '.vsm-cb-chip.praise{border-color:#a7f3d0;color:#047857;background:#ecfdf5;}',
+      '.vsm-cb-chip.praise:hover{background:#059669;color:#ffffff;border-color:#059669;}',
+      '.vsm-cb-chip.warn{border-color:#fecdd3;color:#be123c;background:#fff1f2;}',
+      '.vsm-cb-chip.warn:hover{background:#e11d48;color:#ffffff;border-color:#e11d48;}',
+      '.vsm-cb-input{flex:1;min-width:190px;height:33px;padding:0 11px;border:1.5px solid #93c5fd;border-radius:9px;font-size:12.5px;background:#ffffff;color:#0f172a;outline:none;}',
+      '.vsm-cb-input:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,0.14);}',
+      '.vsm-cb-send{border:none;border-radius:9px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;background:#2563eb;color:#ffffff;display:inline-flex;align-items:center;gap:5px;}',
+      '.vsm-cb-send:hover{background:#1d4ed8;}',
+      '.vsm-cb-send.all{background:#0f172a;}',
+      '.vsm-cb-send.all:hover{background:#1e293b;}',
+      '.vsm-cb-status{font-size:11.5px;font-weight:700;color:#059669;margin-left:auto;}',
+      '.vsm-sc-edit-wrap{display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:#f8fafc;flex:1;}',
+      '.vsm-sc-edit-ta{width:100%;min-height:220px;padding:14px 16px;border:2px solid #2563eb;border-radius:10px;background:#ffffff;color:#1e3a8a;font-family:Georgia,"Times New Roman",serif;font-size:15.5px;line-height:1.72;outline:none;resize:vertical;box-sizing:border-box;}',
+      '.vsm-sc-edit-preview{padding:12px 15px;border-radius:10px;border:1.5px dashed #93c5fd;background:#ffffff;font-family:Georgia,"Times New Roman",serif;font-size:14.5px;line-height:1.7;white-space:pre-wrap;word-break:break-word;max-height:200px;overflow-y:auto;color:#0f172a;}',
+      '.vsm-sc-edit-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}',
+      '.vsm-sb-btn.blue{background:#2563eb;color:#ffffff;border-color:#2563eb;}',
+      '.vsm-sb-btn.blue:hover{background:#1d4ed8;color:#ffffff;}',
+      '.vsm-sb-btn.amber{background:#f59e0b;color:#ffffff;border-color:#f59e0b;}',
+      '.vsm-sb-btn.amber:hover{background:#d97706;color:#ffffff;}',
+      '.vsm-sb-btn.green{background:#059669;color:#ffffff;border-color:#059669;}',
+      '.vsm-sb-btn.green:hover{background:#047857;color:#ffffff;}',
       '#vsm-inline-mini-bar{position:fixed;top:12px;right:14px;z-index:2147483550;display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:rgba(30,27,75,0.95);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12px;font-weight:700;box-shadow:0 10px 28px rgba(15,23,42,0.34);border:1px solid rgba(255,255,255,0.2);backdrop-filter:blur(8px);}',
       '#vsm-inline-mini-bar.open{display:inline-flex;}',
       '#vsm-teacher-modal{position:fixed;inset:0;z-index:2147483630;background:rgba(15,23,42,0.62);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;}',
@@ -2311,7 +2340,27 @@
       sessionStorage.setItem('unlocked_student_class', 'DEMO');
       sessionStorage.setItem('vstep_student_name', sso.studentName);
       sessionStorage.setItem('vstep_student_class', 'DEMO');
+      localStorage.setItem('vstep_student_name', sso.studentName);
+      localStorage.setItem('vstep_student_class', 'DEMO');
+      localStorage.setItem('vstep_student_logged_in', 'true');
+      localStorage.setItem('vstep_user_logged_in', 'true');
     } catch (_) {}
+
+    if (typeof window.validateStudentIdentity === 'function' && !window.validateStudentIdentity.__vstepDemoWrapped) {
+      var origVal = window.validateStudentIdentity;
+      window.validateStudentIdentity = function (fullName, className) {
+        if (String(className || '').trim().toUpperCase() === 'DEMO' || isDemoStudentSession()) {
+          return { ok: true, matchedName: sso.studentName || fullName || 'Học Viên Mẫu (Test)', className: 'DEMO' };
+        }
+        return origVal.apply(this, arguments);
+      };
+      window.validateStudentIdentity.__vstepDemoWrapped = true;
+    }
+    var snInput = document.getElementById('student-name');
+    if (snInput && (!snInput.value || isPlaceholderName(snInput.value))) {
+      snInput.value = sso.studentName;
+    }
+    try { if (typeof window.renderStudentBadge === 'function') window.renderStudentBadge(); } catch (_) {}
 
     var gateIds = [
       'access-gateway', 'loginOverlay', 'vstep-login-overlay', 'login-overlay',
@@ -2708,7 +2757,7 @@
 
   function isIgnoredWorkInput(el) {
     if (!el || el.nodeType !== 1) return true;
-    if (el.closest && el.closest('#vsm-teacher-modal, #vsm-live-drawer, #access-gateway, #cheat-warning-modal, #login-modal, #auth-modal, #welcome-modal, .lock-screen-overlay, .login-overlay, #vstep-level-lock-overlay')) {
+    if (el.closest && el.closest('#vsm-teacher-modal, #vsm-live-drawer, #vsm-live-stage-bar, #vsm-stage-coach-bar, #vsm-live-stage-canvas, #vsm-student-correction-box, #access-gateway, #cheat-warning-modal, #login-modal, #auth-modal, #welcome-modal, .lock-screen-overlay, .login-overlay, #vstep-level-lock-overlay')) {
       return true;
     }
     var id = String(el.id || '').toLowerCase();
@@ -3050,6 +3099,7 @@
       recordedAudioCount: snap.recordedAudioCount,
       currentStep: cleanText(detectCurrentLiveStep(), 90),
       mediaPlaying: isAnyMediaActive(),
+      pausedByTeacher: !!livePausedByTeacher,
       lastActivityAt: lastUserActivityAt,
       lastAction: liveRecentActions.length ? liveRecentActions[0].text : '',
       preview: cleanText(snap.preview, 160),
@@ -3118,6 +3168,7 @@
         recordedAudioCount: snap.recordedAudioCount,
         currentStep: meta.currentStep,
         mediaPlaying: meta.mediaPlaying,
+        pausedByTeacher: !!livePausedByTeacher,
         lastActivityAt: meta.lastActivityAt,
         lastAction: meta.lastAction,
         recentActions: liveRecentActions.slice(0, 6),
@@ -3243,6 +3294,347 @@
     } catch (_) {}
   }
 
+  // ==========================================================================
+  // 9A. TƯƠNG TÁC 2 CHIỀU TỪ GIÁO VIÊN -> HỌC VIÊN (NHẮC NHỞ, TẠM DỪNG, SỬA XANH DƯƠNG)
+  // ==========================================================================
+  var livePausedByTeacher = false;
+  var liveHandledActionIds = {};
+  var liveStudentUndoMap = {}; // fieldId -> previous text before teacher edit
+
+  function buildTeacherBlueDiffHtml(origText, newText) {
+    var oldStr = String(origText == null ? '' : origText).replace(/\r\n/g, '\n');
+    var newStr = String(newText == null ? '' : newText).replace(/\r\n/g, '\n');
+    if (oldStr === newStr) return escHtml(newStr);
+    if (!oldStr.trim()) {
+      return newStr.split('\n').map(function (ln) {
+        return ln ? ('<span class="vsm-blue-line">' + escHtml(ln) + '</span>') : '<br>';
+      }).join('');
+    }
+
+    function diffWordsInline(aLine, bLine) {
+      var a = aLine.split(/(\s+)/);
+      var b = bLine.split(/(\s+)/);
+      if (a.length * b.length > 9000) {
+        return '<span class="vsm-blue-line">' + escHtml(bLine) + '</span>';
+      }
+      var m = a.length, n = b.length;
+      var dp = new Array(m + 1);
+      for (var i = 0; i <= m; i++) {
+        dp[i] = new Int32Array(n + 1);
+      }
+      for (var i2 = m - 1; i2 >= 0; i2--) {
+        for (var j2 = n - 1; j2 >= 0; j2--) {
+          if (a[i2] === b[j2]) dp[i2][j2] = 1 + dp[i2 + 1][j2 + 1];
+          else dp[i2][j2] = dp[i2 + 1][j2] >= dp[i2][j2 + 1] ? dp[i2 + 1][j2] : dp[i2][j2 + 1];
+        }
+      }
+      var out = [];
+      var ii = 0, jj = 0;
+      var insBuf = '';
+      var delBuf = '';
+      function flushDel() {
+        if (delBuf.trim()) out.push('<del class="vsm-del-span">' + escHtml(delBuf) + '</del>');
+        else if (delBuf) out.push(escHtml(delBuf));
+        delBuf = '';
+      }
+      function flushIns() {
+        if (insBuf.trim()) out.push('<span class="vsm-blue-span">' + escHtml(insBuf) + '</span>');
+        else if (insBuf) out.push(escHtml(insBuf));
+        insBuf = '';
+      }
+      while (ii < m && jj < n) {
+        if (a[ii] === b[jj]) {
+          flushDel(); flushIns();
+          out.push(escHtml(a[ii]));
+          ii++; jj++;
+        } else if (dp[ii + 1][jj] >= dp[ii][jj + 1]) {
+          flushIns();
+          delBuf += a[ii++];
+        } else {
+          flushDel();
+          insBuf += b[jj++];
+        }
+      }
+      while (ii < m) { flushIns(); delBuf += a[ii++]; }
+      while (jj < n) { flushDel(); insBuf += b[jj++]; }
+      flushDel(); flushIns();
+      return out.join('');
+    }
+
+    var oldLines = oldStr.split('\n');
+    var newLines = newStr.split('\n');
+    var oldSet = {};
+    for (var oi = 0; oi < oldLines.length; oi++) oldSet[oldLines[oi].trim()] = true;
+
+    var parts = [];
+    for (var ni = 0; ni < newLines.length; ni++) {
+      var nl = newLines[ni];
+      var ol = ni < oldLines.length ? oldLines[ni] : '';
+      if (nl === ol) {
+        parts.push(escHtml(nl));
+      } else if (!ol || (!oldSet[nl.trim()] && ni >= oldLines.length)) {
+        parts.push(nl.trim() ? ('<span class="vsm-blue-line">' + escHtml(nl) + '</span>') : '');
+      } else {
+        // Nếu dòng mới hoàn toàn khác (ví dụ cô chèn dòng chú thích ở giữa)
+        var commonPrefix = 0;
+        var oWords = ol.trim().split(/\s+/);
+        var nWords = nl.trim().split(/\s+/);
+        var oMap = {};
+        for (var ow = 0; ow < oWords.length; ow++) oMap[oWords[ow].toLowerCase()] = true;
+        for (var nw = 0; nw < nWords.length; nw++) {
+          if (oMap[nWords[nw].toLowerCase()]) commonPrefix++;
+        }
+        var overlap = nWords.length ? (commonPrefix / nWords.length) : 0;
+        if (overlap < 0.25 && nl.trim()) {
+          parts.push('<span class="vsm-blue-line">' + escHtml(nl) + '</span>');
+        } else {
+          parts.push(diffWordsInline(ol, nl));
+        }
+      }
+    }
+    return parts.join('\n');
+  }
+
+  function injectStudentCoachStyles() {
+    if (document.getElementById('vsm-student-coach-styles')) return;
+    var st = document.createElement('style');
+    st.id = 'vsm-student-coach-styles';
+    st.textContent = [
+      '.vsm-blue-line{display:block;color:#1d4ed8!important;background:#eff6ff;border-left:3.5px solid #2563eb;padding:3px 10px;margin:4px 0;border-radius:0 8px 8px 0;font-weight:700;}',
+      '.vsm-blue-span{color:#1d4ed8!important;background:#dbeafe;padding:0 4px;border-radius:4px;font-weight:700;}',
+      '.vsm-del-span{color:#94a3b8;text-decoration:line-through;font-size:0.94em;margin-right:2px;}',
+      '#vsm-student-toast-stack{position:fixed;top:16px;right:16px;z-index:2147483580;display:flex;flex-direction:column;gap:10px;max-width:370px;width:calc(100vw - 32px);pointer-events:none;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}',
+      '.vsm-st-toast{pointer-events:auto;background:#ffffff;border-radius:14px;padding:12px 14px;box-shadow:0 14px 36px rgba(15,23,42,0.22);border:2px solid #3b82f6;color:#0f172a;display:flex;flex-direction:column;gap:5px;animation:vsmToastIn .24s ease;}',
+      '.vsm-st-toast.praise{border-color:#10b981;background:linear-gradient(135deg,#ecfdf5,#ffffff);}',
+      '.vsm-st-toast.warn{border-color:#f59e0b;background:linear-gradient(135deg,#fffbeb,#ffffff);}',
+      '.vsm-st-toast.tip{border-color:#2563eb;background:linear-gradient(135deg,#eff6ff,#ffffff);}',
+      '.vsm-st-toast-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:800;color:#1d4ed8;}',
+      '.vsm-st-toast.praise .vsm-st-toast-head{color:#047857;}',
+      '.vsm-st-toast.warn .vsm-st-toast-head{color:#b45309;}',
+      '.vsm-st-toast-msg{font-size:13.8px;font-weight:700;line-height:1.48;color:#0f172a;}',
+      '.vsm-st-toast-close{border:none;background:rgba(15,23,42,0.08);color:#334155;border-radius:6px;width:22px;height:22px;font-size:12px;font-weight:800;cursor:pointer;line-height:1;}',
+      '@keyframes vsmToastIn{from{opacity:0;transform:translateY(-10px) scale(0.97);}to{opacity:1;transform:none;}}',
+      '#vsm-student-pause-banner{margin-bottom:10px;padding:12px 15px;border-radius:12px;background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;box-shadow:0 8px 22px rgba(37,99,235,0.28);}',
+      '.vsm-student-paused-ta{background:#f1f5f9!important;border-color:#3b82f6!important;box-shadow:0 0 0 3px rgba(59,130,246,0.2)!important;cursor:not-allowed!important;opacity:0.92;}',
+      '#vsm-student-correction-box{margin-bottom:12px;border-radius:13px;border:2px solid #2563eb;background:#ffffff;overflow:hidden;box-shadow:0 10px 28px rgba(37,99,235,0.16);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}',
+      '.vsm-scb-head{padding:10px 14px;background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#ffffff;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:800;}',
+      '.vsm-scb-body{padding:13px 16px;background:#fffefb;color:#0f172a;font-family:Georgia,"Times New Roman",serif;font-size:15px;line-height:1.72;white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;border-bottom:1px solid #e2e8f0;}',
+      '.vsm-scb-foot{padding:9px 14px;background:#f8fafc;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#475569;}',
+      '.vsm-scb-btn{border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;}',
+      '.vsm-scb-btn.primary{background:#2563eb;color:#ffffff;border-color:#2563eb;}',
+      '.vsm-scb-btn.primary:hover{background:#1d4ed8;}',
+      '.vsm-scb-btn.undo{background:#fef3c7;color:#92400e;border-color:#fcd34d;}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function playSoftCoachChime() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
+      gain.gain.setValueAtTime(0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.3);
+      setTimeout(function () { try { ctx.close(); } catch (_) {} }, 400);
+    } catch (_) {}
+  }
+
+  function showStudentCoachToast(title, message, tone) {
+    injectStudentCoachStyles();
+    if (!document.body) return;
+    var stack = document.getElementById('vsm-student-toast-stack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'vsm-student-toast-stack';
+      document.body.appendChild(stack);
+    }
+    var card = document.createElement('div');
+    card.className = 'vsm-st-toast ' + (tone || 'tip');
+    card.innerHTML =
+      '<div class="vsm-st-toast-head">' +
+        '<span>' + escHtml(title || '👩‍🏫 Cô Nguyệt nhắn bạn') + '</span>' +
+        '<button type="button" class="vsm-st-toast-close" aria-label="Đóng">✕</button>' +
+      '</div>' +
+      '<div class="vsm-st-toast-msg">' + escHtml(message) + '</div>';
+    var closeBtn = card.querySelector('.vsm-st-toast-close');
+    if (closeBtn) closeBtn.addEventListener('click', function () { card.remove(); });
+    stack.insertBefore(card, stack.firstChild);
+    while (stack.children.length > 4) stack.removeChild(stack.lastChild);
+    playSoftCoachChime();
+    setTimeout(function () {
+      if (card && card.parentNode) card.remove();
+    }, 22000);
+  }
+
+  function findStudentWritingTarget(fieldId) {
+    if (fieldId) {
+      var byId = document.getElementById(fieldId);
+      if (byId && !isIgnoredWorkInput(byId) && isVisible(byId)) return byId;
+    }
+    var main = findMainWritingEditor();
+    if (main) return main;
+    var tas = document.querySelectorAll('textarea');
+    for (var i = 0; i < tas.length; i++) {
+      if (!isIgnoredWorkInput(tas[i]) && isVisible(tas[i])) return tas[i];
+    }
+    return null;
+  }
+
+  function applyStudentWritingPause(paused, reason, fieldId) {
+    injectStudentCoachStyles();
+    livePausedByTeacher = !!paused;
+    var tas = [];
+    var target = findStudentWritingTarget(fieldId);
+    if (target) tas.push(target);
+    var allTas = document.querySelectorAll('#essay-textarea, #letter-textarea, #textarea-task1, #textarea-task2, #writing-textarea, #fullPracticeInput, #recitationInput');
+    for (var i = 0; i < allTas.length; i++) {
+      if (tas.indexOf(allTas[i]) === -1) tas.push(allTas[i]);
+    }
+    for (var j = 0; j < tas.length; j++) {
+      tas[j].readOnly = !!paused;
+      tas[j].classList.toggle('vsm-student-paused-ta', !!paused);
+    }
+    var existing = document.getElementById('vsm-student-pause-banner');
+    if (paused) {
+      var anchor = target || tas[0];
+      if (anchor && anchor.parentElement) {
+        if (!existing) {
+          existing = document.createElement('div');
+          existing.id = 'vsm-student-pause-banner';
+          anchor.parentElement.insertBefore(existing, anchor);
+        }
+        existing.innerHTML =
+          '<div style="display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:800;">' +
+            '<span style="font-size:18px;">⏸️</span>' +
+            '<span>' + escHtml(reason || 'Cô Nguyệt đang tạm dừng ô viết để sửa bài — hãy nhìn màn hình cô nhé!') + '</span>' +
+          '</div>' +
+          '<span style="font-size:11.5px;background:rgba(255,255,255,0.2);padding:3px 9px;border-radius:999px;font-weight:700;">Chờ cô mở lại…</span>';
+      }
+      playSoftCoachChime();
+    } else {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      showStudentCoachToast('▶️ Đã mở lại ô viết', 'Cô Nguyệt đã cho phép gõ tiếp — bạn tiếp tục hoàn thành bài nhé!', 'praise');
+      if (target) { try { target.focus(); } catch (_) {} }
+    }
+    syncLivePresence(true);
+    broadcastLiveWorkSnapshot(true);
+  }
+
+  function applyTeacherEditToStudentTextarea(ta, newText) {
+    if (!ta) return;
+    var key = ta.id || '_main';
+    liveStudentUndoMap[key] = String(ta.value || '');
+    ta.value = String(newText == null ? '' : newText);
+    try {
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      ta.dispatchEvent(new Event('change', { bubbles: true }));
+    } catch (_) {}
+    broadcastLiveWorkSnapshot(true);
+  }
+
+  function showStudentTeacherCorrectionBox(payload) {
+    injectStudentCoachStyles();
+    var ta = findStudentWritingTarget(payload.fieldId);
+    if (!ta || !ta.parentElement) {
+      showStudentCoachToast('👩‍🏫 Cô Nguyệt vừa gửi bản sửa bài', payload.newText ? payload.newText.slice(0, 180) : '', 'tip');
+      return;
+    }
+    var isDirect = payload.mode === 'direct';
+    var baseBefore = String(ta.value || payload.originalText || '');
+    if (isDirect) {
+      applyTeacherEditToStudentTextarea(ta, payload.newText);
+    }
+
+    var box = document.getElementById('vsm-student-correction-box');
+    if (box && box.parentNode) box.parentNode.removeChild(box);
+    box = document.createElement('div');
+    box.id = 'vsm-student-correction-box';
+
+    var diffHtml = buildTeacherBlueDiffHtml(payload.originalText != null ? payload.originalText : baseBefore, payload.newText || '');
+    box.innerHTML =
+      '<div class="vsm-scb-head">' +
+        '<span>👩‍🏫 ' + (isDirect ? 'Cô Nguyệt vừa sửa trực tiếp bài của bạn (chữ màu xanh dương)' : 'Cô Nguyệt gửi gợi ý sửa bài (chữ màu xanh dương)') + '</span>' +
+        '<button type="button" class="vsm-st-toast-close" style="background:rgba(255,255,255,0.22);color:#fff;" data-scb="close">✕</button>' +
+      '</div>' +
+      '<div class="vsm-scb-body">' + diffHtml + '</div>' +
+      '<div class="vsm-scb-foot">' +
+        '<span>💡 Chữ <strong style="color:#1d4ed8;">màu xanh dương</strong> là phần cô Nguyệt vừa viết/sửa cho bạn.</span>' +
+        '<div style="display:flex;gap:7px;flex-wrap:wrap;">' +
+          (!isDirect ? '<button type="button" class="vsm-scb-btn primary" data-scb="apply">✅ Áp dụng bản cô sửa vào bài</button>' : '') +
+          '<button type="button" class="vsm-scb-btn undo" data-scb="undo" style="' + (isDirect ? '' : 'display:none;') + '">↩️ Hoàn tác bản cũ</button>' +
+          '<button type="button" class="vsm-scb-btn" data-scb="close">Đã hiểu, đóng</button>' +
+        '</div>' +
+      '</div>';
+
+    var insertBeforeEl = document.getElementById('vsm-student-pause-banner') || ta;
+    ta.parentElement.insertBefore(box, insertBeforeEl);
+    playSoftCoachChime();
+
+    box.addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-scb]') : null;
+      if (!btn) return;
+      var act = btn.getAttribute('data-scb');
+      if (act === 'close') {
+        box.remove();
+      } else if (act === 'apply') {
+        applyTeacherEditToStudentTextarea(ta, payload.newText);
+        btn.textContent = '✅ Đã áp dụng vào bài!';
+        btn.disabled = true;
+        var undoBtn = box.querySelector('[data-scb="undo"]');
+        if (undoBtn) undoBtn.style.display = 'inline-flex';
+      } else if (act === 'undo') {
+        var key = ta.id || '_main';
+        if (Object.prototype.hasOwnProperty.call(liveStudentUndoMap, key)) {
+          ta.value = liveStudentUndoMap[key];
+          try {
+            ta.dispatchEvent(new Event('input', { bubbles: true }));
+            ta.dispatchEvent(new Event('change', { bubbles: true }));
+          } catch (_) {}
+          broadcastLiveWorkSnapshot(true);
+          showStudentCoachToast('↩️ Đã hoàn tác', 'Bài viết đã khôi phục về phiên bản trước khi cô sửa.', 'tip');
+          box.remove();
+        }
+      }
+    });
+  }
+
+  function handleTeacherIntervention(msg) {
+    if (!sessionState || isMarkedTeacherSession()) return;
+    var p = (msg && msg.payload) || null;
+    if (!p || !p.kind) return;
+    if (p.actionId && liveHandledActionIds[p.actionId]) return;
+    if (p.targetSessionId === '*') {
+      if (p.targetSiteId && String(p.targetSiteId).toLowerCase() !== String(SITE_ID || '').toLowerCase()) return;
+    } else if (p.targetSessionId !== sessionState.sessionId) {
+      return;
+    }
+    if (p.actionId) liveHandledActionIds[p.actionId] = true;
+
+    if (p.kind === 'nudge') {
+      var title = p.targetSessionId === '*' ? '📢 Cô Nguyệt nhắn cả lớp' : '👩‍🏫 Cô Nguyệt nhắn riêng bạn';
+      showStudentCoachToast(title, p.message || '', p.tone || 'tip');
+      pushLiveAction('💬 Nhận nhắc từ cô: "' + cleanText(p.message, 50) + '"');
+    } else if (p.kind === 'pause') {
+      applyStudentWritingPause(true, p.reason, p.fieldId);
+      pushLiveAction('⏸️ Cô Nguyệt tạm dừng ô viết');
+    } else if (p.kind === 'resume') {
+      applyStudentWritingPause(false, '', p.fieldId);
+      pushLiveAction('▶️ Cô Nguyệt mở lại ô viết');
+    } else if (p.kind === 'edit') {
+      showStudentTeacherCorrectionBox(p);
+      pushLiveAction(p.mode === 'direct' ? '✏️ Cô Nguyệt vừa sửa trực tiếp bài' : '💡 Cô Nguyệt gửi gợi ý sửa bài');
+    }
+  }
+
   function ensureLiveRealtimeStarted() {
     if (liveInitStarted || !sessionState || isMarkedTeacherSession()) return;
     if (!sessionState.studentName || isTeacherAccount(sessionState.studentName, sessionState.classCode)) return;
@@ -3286,6 +3678,7 @@
               scanAndBroadcastLiveAudios(true);
             }
           })
+          .on('broadcast', { event: 'live_teacher_action' }, handleTeacherIntervention)
           .subscribe(function (status) {
             if (status === 'SUBSCRIBED') {
               liveConnected = true;
@@ -3352,6 +3745,12 @@
     stageSelectedSid: '',
     stageFontSize: 16,
     stageMountedTa: null,
+    stageEditingSid: '',
+    stageEditOrigText: '',
+    stageEditFieldId: '',
+    stageEditDraft: '',
+    stageTeacherDiffs: {}, // sid -> { origText, newText, at }
+    stageAllPaused: false,
     anonMap: {},
     anonSeq: 0,
     drawerClass: 'ALL',
@@ -3635,6 +4034,8 @@
   function clearMainWritingLiveStage() {
     var bar = document.getElementById('vsm-live-stage-bar');
     if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+    var coachBar = document.getElementById('vsm-stage-coach-bar');
+    if (coachBar && coachBar.parentNode) coachBar.parentNode.removeChild(coachBar);
     var canvas = document.getElementById('vsm-live-stage-canvas');
     if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
     var hiddenTas = document.querySelectorAll('textarea.vsm-stage-ta-hidden');
@@ -3642,6 +4043,37 @@
       hiddenTas[i].classList.remove('vsm-stage-ta-hidden');
     }
     tcSiteLive.stageMountedTa = null;
+    tcSiteLive.stageEditingSid = '';
+  }
+
+  function sendTeacherIntervention(payload) {
+    if (!tcSiteLive.channel || tcSiteLive.status !== 'connected') return false;
+    try {
+      var full = Object.assign({
+        actionId: 'ta_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+        targetSiteId: SITE_ID,
+        teacherName: 'Cô Nguyệt',
+        sentAt: Date.now()
+      }, payload || {});
+      tcSiteLive.channel.send({
+        type: 'broadcast',
+        event: 'live_teacher_action',
+        payload: full
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function flashCoachStatus(text) {
+    var el = document.getElementById('vsm-cb-status-txt');
+    if (!el) return;
+    el.textContent = text;
+    clearTimeout(el.__t);
+    el.__t = setTimeout(function () {
+      if (el) el.textContent = '';
+    }, 3200);
   }
 
   function doesStudentMatchTeacherTopic(st, teacherTopic) {
@@ -3724,12 +4156,14 @@
         var btn = ev.target && ev.target.closest ? ev.target.closest('[data-stage-act]') : null;
         if (!btn) return;
         var act = btn.getAttribute('data-stage-act');
-        if (act === 'mode') {
-          tcSiteLive.stageMode = btn.getAttribute('data-val') || 'mirror';
-          syncMainWritingLiveStage();
-        } else if (act === 'select') {
+        if (act === 'select') {
           tcSiteLive.stageSelectedSid = btn.getAttribute('data-sid') || '';
+          tcSiteLive.stageEditingSid = '';
           if (tcSiteLive.stageMode === 'own') tcSiteLive.stageMode = 'mirror';
+          syncMainWritingLiveStage();
+        } else if (act === 'mode') {
+          tcSiteLive.stageMode = btn.getAttribute('data-val') || 'mirror';
+          if (tcSiteLive.stageMode !== 'mirror') tcSiteLive.stageEditingSid = '';
           syncMainWritingLiveStage();
         } else if (act === 'anon') {
           tcSiteLive.stageAnon = !tcSiteLive.stageAnon;
@@ -3753,18 +4187,165 @@
       });
     }
 
+    var coachBar = document.getElementById('vsm-stage-coach-bar');
+    if (!coachBar || coachBar.parentElement !== ta.parentElement) {
+      if (coachBar && coachBar.parentNode) coachBar.parentNode.removeChild(coachBar);
+      coachBar = document.createElement('div');
+      coachBar.id = 'vsm-stage-coach-bar';
+      coachBar.innerHTML =
+        '<div class="vsm-cb-row">' +
+          '<span style="font-size:11.5px;font-weight:800;color:#1d4ed8;">👩‍🏫 CAN THIỆP TRỰC TIẾP:</span>' +
+          '<button type="button" class="vsm-cb-chip praise" data-coach-chip="👍 Rất tốt, tiếp tục phát huy nhé!" data-coach-tone="praise">👍 Rất tốt!</button>' +
+          '<button type="button" class="vsm-cb-chip warn" data-coach-chip="⚠️ Chú ý kiểm tra lại ngữ pháp & chia thì nhé!" data-coach-tone="warn">⚠️ Xem ngữ pháp</button>' +
+          '<button type="button" class="vsm-cb-chip" data-coach-chip="🔗 Nhớ dùng thêm từ nối (Moreover, However, Therefore...) cho mạch lạc nhé!" data-coach-tone="tip">🔗 Thêm từ nối</button>' +
+          '<button type="button" class="vsm-cb-chip" data-coach-chip="📏 Phát triển thêm ý / ví dụ để đảm bảo đủ số từ yêu cầu nhé!" data-coach-tone="tip">📏 Viết thêm ý</button>' +
+          '<button type="button" class="vsm-cb-chip" data-coach-chip="🎯 Đọc kỹ lại yêu cầu đề để tránh lạc đề nhé!" data-coach-tone="tip">🎯 Bám sát đề</button>' +
+          '<span id="vsm-cb-status-txt" class="vsm-cb-status"></span>' +
+        '</div>' +
+        '<div class="vsm-cb-row">' +
+          '<input type="text" id="vsm-cb-custom-input" class="vsm-cb-input" placeholder="Nhập lời nhắc / gợi ý gửi thẳng lên góc màn hình học viên..." />' +
+          '<button type="button" class="vsm-cb-send" id="vsm-cb-send-one">💬 Gửi bạn này</button>' +
+          '<button type="button" class="vsm-cb-send all" id="vsm-cb-send-all">📢 Gửi cả lớp</button>' +
+          '<button type="button" class="vsm-sb-btn amber" id="vsm-cb-pause-all" title="Tạm dừng ô viết của tất cả học viên trên trang này">⏸️ Tạm dừng cả lớp</button>' +
+        '</div>';
+      ta.parentElement.insertBefore(coachBar, ta);
+
+      var customInp = coachBar.querySelector('#vsm-cb-custom-input');
+      var sendOneFn = function () {
+        var msg = cleanText(customInp ? customInp.value : '', 240);
+        if (!msg) { if (customInp) customInp.focus(); return; }
+        var targetSid = tcSiteLive.stageSelectedSid;
+        if (!targetSid) {
+          flashCoachStatus('⚠️ Chưa chọn học viên');
+          return;
+        }
+        if (sendTeacherIntervention({ targetSessionId: targetSid, kind: 'nudge', message: msg, tone: 'tip' })) {
+          customInp.value = '';
+          var stRef = tcSiteLive.students[targetSid];
+          flashCoachStatus('✅ Đã gửi cho ' + (stRef ? stRef.studentName : 'học viên') + '!');
+        }
+      };
+      coachBar.querySelector('#vsm-cb-send-one').addEventListener('click', sendOneFn);
+      if (customInp) {
+        customInp.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            sendOneFn();
+          }
+        });
+      }
+      coachBar.querySelector('#vsm-cb-send-all').addEventListener('click', function () {
+        var msg = cleanText(customInp ? customInp.value : '', 240);
+        if (!msg) { if (customInp) customInp.focus(); return; }
+        if (sendTeacherIntervention({ targetSessionId: '*', kind: 'nudge', message: msg, tone: 'tip' })) {
+          customInp.value = '';
+          flashCoachStatus('✅ Đã gửi cho cả lớp trên trang này!');
+        }
+      });
+      coachBar.querySelector('#vsm-cb-pause-all').addEventListener('click', function () {
+        tcSiteLive.stageAllPaused = !tcSiteLive.stageAllPaused;
+        var kind = tcSiteLive.stageAllPaused ? 'pause' : 'resume';
+        sendTeacherIntervention({
+          targetSessionId: '*',
+          kind: kind,
+          reason: 'Cô Nguyệt đang tạm dừng cả lớp để sửa bài — hãy nhìn màn hình cô nhé!'
+        });
+        var btnP = coachBar.querySelector('#vsm-cb-pause-all');
+        if (btnP) {
+          btnP.textContent = tcSiteLive.stageAllPaused ? '▶️ Cho cả lớp gõ tiếp' : '⏸️ Tạm dừng cả lớp';
+          btnP.className = 'vsm-sb-btn ' + (tcSiteLive.stageAllPaused ? 'green' : 'amber');
+        }
+        flashCoachStatus(tcSiteLive.stageAllPaused ? '⏸️ Đã tạm dừng cả lớp!' : '▶️ Đã mở lại cho cả lớp!');
+      });
+      coachBar.addEventListener('click', function (ev) {
+        var chip = ev.target && ev.target.closest ? ev.target.closest('[data-coach-chip]') : null;
+        if (!chip) return;
+        var msg = chip.getAttribute('data-coach-chip') || '';
+        var tone = chip.getAttribute('data-coach-tone') || 'tip';
+        var targetSid = (tcSiteLive.stageMode === 'mirror' && tcSiteLive.stageSelectedSid) ? tcSiteLive.stageSelectedSid : '*';
+        if (sendTeacherIntervention({ targetSessionId: targetSid, kind: 'nudge', message: msg, tone: tone })) {
+          var stRef = targetSid !== '*' ? tcSiteLive.students[targetSid] : null;
+          flashCoachStatus('✅ Đã gửi ' + (stRef ? ('cho ' + stRef.studentName) : 'cho cả lớp') + '!');
+        }
+      });
+    }
+
     var canvas = document.getElementById('vsm-live-stage-canvas');
     if (!canvas || canvas.parentElement !== ta.parentElement) {
       if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
       canvas = document.createElement('div');
       canvas.id = 'vsm-live-stage-canvas';
       ta.parentElement.insertBefore(canvas, ta);
+      canvas.addEventListener('input', function (ev) {
+        if (ev.target && ev.target.id === 'vsm-stage-edit-ta') {
+          tcSiteLive.stageEditDraft = ev.target.value;
+          var prevEl = document.getElementById('vsm-stage-edit-preview');
+          if (prevEl) {
+            prevEl.innerHTML = buildTeacherBlueDiffHtml(tcSiteLive.stageEditOrigText, tcSiteLive.stageEditDraft);
+          }
+        }
+      });
       canvas.addEventListener('click', function (ev) {
-        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-canvas-act]') : null;
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-canvas-act], [data-edit-act]') : null;
         if (!btn) return;
+        var editAct = btn.getAttribute('data-edit-act');
+        if (editAct) {
+          var sidE = tcSiteLive.stageEditingSid;
+          var editTa = document.getElementById('vsm-stage-edit-ta');
+          var draftNow = editTa ? editTa.value : tcSiteLive.stageEditDraft;
+          if (editAct === 'cancel') {
+            tcSiteLive.stageEditingSid = '';
+            canvas.removeAttribute('data-sig');
+            syncMainWritingLiveStage();
+          } else if (editAct === 'insert-note') {
+            if (editTa) {
+              var prefix = (editTa.value && !editTa.value.endsWith('\n')) ? '\n' : '';
+              editTa.value = editTa.value + prefix + '[Cô Nguyệt gợi ý]: ';
+              tcSiteLive.stageEditDraft = editTa.value;
+              editTa.focus();
+              editTa.selectionStart = editTa.selectionEnd = editTa.value.length;
+              var pv = document.getElementById('vsm-stage-edit-preview');
+              if (pv) pv.innerHTML = buildTeacherBlueDiffHtml(tcSiteLive.stageEditOrigText, tcSiteLive.stageEditDraft);
+            }
+          } else if (editAct === 'reload-latest') {
+            var stLatest = tcSiteLive.students[sidE];
+            var curTaRef = findMainWritingEditor();
+            var fLatest = stLatest ? getStageFieldForEditor(stLatest, curTaRef) : null;
+            if (fLatest && editTa) {
+              tcSiteLive.stageEditOrigText = fLatest.text || '';
+              tcSiteLive.stageEditDraft = fLatest.text || '';
+              editTa.value = tcSiteLive.stageEditDraft;
+              var pv2 = document.getElementById('vsm-stage-edit-preview');
+              if (pv2) pv2.innerHTML = buildTeacherBlueDiffHtml(tcSiteLive.stageEditOrigText, tcSiteLive.stageEditDraft);
+              flashCoachStatus('🔄 Đã nạp bản mới nhất của học viên');
+            }
+          } else if (editAct === 'push-direct' || editAct === 'push-suggest') {
+            var mode = editAct === 'push-direct' ? 'direct' : 'suggest';
+            if (sidE && sendTeacherIntervention({
+              targetSessionId: sidE,
+              kind: 'edit',
+              mode: mode,
+              fieldId: tcSiteLive.stageEditFieldId || (ta && ta.id) || '',
+              originalText: tcSiteLive.stageEditOrigText,
+              newText: draftNow
+            })) {
+              tcSiteLive.stageTeacherDiffs[sidE] = {
+                origText: tcSiteLive.stageEditOrigText,
+                newText: draftNow,
+                at: Date.now()
+              };
+              tcSiteLive.stageEditingSid = '';
+              canvas.removeAttribute('data-sig');
+              flashCoachStatus(mode === 'direct' ? '⚡ Đã cập nhật thẳng vào bài học viên (màu xanh dương)!' : '💡 Đã gửi gợi ý sửa (màu xanh dương) cho học viên!');
+              syncMainWritingLiveStage();
+            }
+          }
+          return;
+        }
         var act = btn.getAttribute('data-canvas-act');
         if (act === 'zoom') {
           tcSiteLive.stageSelectedSid = btn.getAttribute('data-sid') || '';
+          tcSiteLive.stageEditingSid = '';
           tcSiteLive.stageMode = 'mirror';
           syncMainWritingLiveStage();
         } else if (act === 'font-dec') {
@@ -3772,6 +4353,39 @@
           syncMainWritingLiveStage();
         } else if (act === 'font-inc') {
           tcSiteLive.stageFontSize = Math.min(24, tcSiteLive.stageFontSize + 2);
+          syncMainWritingLiveStage();
+        } else if (act === 'edit-start') {
+          var sidStart = btn.getAttribute('data-sid') || tcSiteLive.stageSelectedSid;
+          var stStart = tcSiteLive.students[sidStart];
+          if (!stStart) return;
+          var fldStart = getStageFieldForEditor(stStart, findMainWritingEditor());
+          tcSiteLive.stageEditingSid = sidStart;
+          tcSiteLive.stageEditOrigText = (fldStart && fldStart.text) || '';
+          tcSiteLive.stageEditFieldId = (fldStart && fldStart.id) || (ta && ta.id) || '';
+          tcSiteLive.stageEditDraft = tcSiteLive.stageEditOrigText;
+          canvas.removeAttribute('data-sig');
+          syncMainWritingLiveStage();
+          setTimeout(function () {
+            var et = document.getElementById('vsm-stage-edit-ta');
+            if (et) et.focus();
+          }, 40);
+        } else if (act === 'clear-blue') {
+          var sidCb = btn.getAttribute('data-sid');
+          if (sidCb) delete tcSiteLive.stageTeacherDiffs[sidCb];
+          syncMainWritingLiveStage();
+        } else if (act === 'toggle-pause') {
+          var sidP = btn.getAttribute('data-sid') || tcSiteLive.stageSelectedSid;
+          var stP = tcSiteLive.students[sidP];
+          if (!stP) return;
+          var nextPause = !stP.pausedByTeacher;
+          stP.pausedByTeacher = nextPause;
+          sendTeacherIntervention({
+            targetSessionId: sidP,
+            kind: nextPause ? 'pause' : 'resume',
+            fieldId: (ta && ta.id) || '',
+            reason: 'Cô Nguyệt đang sửa bài cho bạn — vui lòng dừng tay và nhìn màn hình cô nhé!'
+          });
+          flashCoachStatus(nextPause ? ('⏸️ Đã tạm dừng ô gõ của ' + stP.studentName) : ('▶️ Đã cho ' + stP.studentName + ' gõ tiếp'));
           syncMainWritingLiveStage();
         } else if (act === 'copy') {
           var sid = btn.getAttribute('data-sid');
@@ -3790,6 +4404,7 @@
           syncMainWritingLiveStage();
         } else if (act === 'own') {
           tcSiteLive.stageMode = 'own';
+          tcSiteLive.stageEditingSid = '';
           syncMainWritingLiveStage();
         }
       });
@@ -3876,12 +4491,70 @@
 
     if (tcSiteLive.stageMode === 'own') {
       ta.classList.remove('vsm-stage-ta-hidden');
+      coachBar.classList.remove('open');
       canvas.style.display = 'none';
       return;
     }
 
     ta.classList.add('vsm-stage-ta-hidden');
     canvas.style.display = 'flex';
+    coachBar.classList.toggle('open', activePool.length > 0);
+    var sendOneBtn = coachBar.querySelector('#vsm-cb-send-one');
+    if (sendOneBtn) {
+      if (tcSiteLive.stageMode === 'mirror' && selectedSt) {
+        sendOneBtn.style.display = 'inline-flex';
+        sendOneBtn.textContent = '💬 Gửi ' + displayName(selectedSt);
+      } else {
+        sendOneBtn.style.display = 'none';
+      }
+    }
+
+    // Nếu cô đang mở khung Sửa bài cho bạn này -> GIỮ NGUYÊN textarea cô đang gõ, không render đè làm mất con trỏ!
+    if (tcSiteLive.stageMode === 'mirror' && selectedSt && tcSiteLive.stageEditingSid === selectedSt.sessionId) {
+      var sfldEd = getStageFieldForEditor(selectedSt, ta);
+      var editMountedKey = 'EDITING:' + selectedSt.sessionId;
+      if (canvas.getAttribute('data-sig') !== editMountedKey) {
+        canvas.className = '';
+        canvas.innerHTML =
+          '<div class="vsm-sc-head" style="background:linear-gradient(135deg,#dbeafe,#eff6ff);border-bottom:1.5px solid #93c5fd;">' +
+            '<div class="vsm-sc-who">' +
+              '<span style="color:#1d4ed8;">✏️ ĐANG SỬA BÀI CỦA: ' + escHtml(displayName(selectedSt)) + '</span>' +
+              (!tcSiteLive.stageAnon ? '<span class="vsm-badge vsm-badge-cls">' + escHtml(selectedSt.classCode || 'Chưa rõ') + '</span>' : '') +
+              '<span id="vsm-stage-edit-live-note" style="display:none;font-size:11.5px;color:#b45309;background:#fef3c7;padding:2px 8px;border-radius:999px;">ℹ️ Học viên vừa gõ thêm</span>' +
+            '</div>' +
+            '<div class="vsm-sc-tools">' +
+              '<button type="button" class="vsm-sb-btn" data-edit-act="insert-note">+ Chèn ghi chú xanh</button>' +
+              '<button type="button" class="vsm-sb-btn" data-edit-act="reload-latest">🔄 Nạp bản mới nhất</button>' +
+              '<button type="button" class="vsm-sb-btn" data-edit-act="cancel">✕ Hủy</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="vsm-sc-edit-wrap">' +
+            '<textarea id="vsm-stage-edit-ta" class="vsm-sc-edit-ta" placeholder="Sửa trực tiếp hoặc chèn gợi ý cho học viên..."></textarea>' +
+            '<div>' +
+              '<div style="font-size:11.5px;font-weight:800;color:#1d4ed8;margin-bottom:4px;">👁️ XEM TRƯỚC HIỂN THỊ (phần cô viết/sửa sẽ hiện màu xanh dương):</div>' +
+              '<div id="vsm-stage-edit-preview" class="vsm-sc-edit-preview"></div>' +
+            '</div>' +
+            '<div class="vsm-sc-edit-actions">' +
+              '<span style="font-size:12px;color:#475569;">💡 Học viên luôn có nút <strong>Hoàn tác</strong> nên tuyệt đối không sợ mất bài cũ.</span>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+                '<button type="button" class="vsm-sb-btn" style="border-color:#2563eb;color:#1d4ed8;background:#eff6ff;" data-edit-act="push-suggest">💡 Gửi gợi ý sửa (HS bấm Áp dụng)</button>' +
+                '<button type="button" class="vsm-sb-btn blue" data-edit-act="push-direct">⚡ Cập nhật thẳng vào bài học viên</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        canvas.setAttribute('data-sig', editMountedKey);
+        var eta = document.getElementById('vsm-stage-edit-ta');
+        if (eta) eta.value = tcSiteLive.stageEditDraft;
+        var epv = document.getElementById('vsm-stage-edit-preview');
+        if (epv) epv.innerHTML = buildTeacherBlueDiffHtml(tcSiteLive.stageEditOrigText, tcSiteLive.stageEditDraft);
+      } else {
+        var noteEl = document.getElementById('vsm-stage-edit-live-note');
+        if (noteEl && sfldEd && sfldEd.text !== tcSiteLive.stageEditOrigText) {
+          noteEl.style.display = 'inline-block';
+        }
+      }
+      return;
+    }
 
     var canvasHtml = '';
     var canvasCls = '';
@@ -3929,12 +4602,31 @@
       var sfld = getStageFieldForEditor(selectedSt, ta);
       var sTyp = (selectedSt.lastTypingAt && (now - selectedSt.lastTypingAt) < 4200) || (selectedSt.isTyping && selectedSt.updatedAt && (now - selectedSt.updatedAt) < 4500);
       var sAway = selectedSt.tabVisible === false;
+      var sPaused = !!selectedSt.pausedByTeacher;
       canvasCls = sAway ? 'away' : (sTyp ? 'typing' : '');
-      var sPill = sAway
-        ? '<span class="vsm-badge" style="background:#e11d48;color:#fff;">⚠️ ĐANG RỜI TAB</span>'
-        : (sTyp
-          ? '<span class="vsm-badge vsm-badge-good">✍️ Đang gõ trực tiếp…</span>'
-          : '<span class="vsm-badge vsm-badge-good">● Đang trên trang</span>');
+      var sPill = sPaused
+        ? '<span class="vsm-badge" style="background:#2563eb;color:#fff;">⏸️ ĐANG TẠM DỪNG</span>'
+        : (sAway
+          ? '<span class="vsm-badge" style="background:#e11d48;color:#fff;">⚠️ ĐANG RỜI TAB</span>'
+          : (sTyp
+            ? '<span class="vsm-badge vsm-badge-good">✍️ Đang gõ trực tiếp…</span>'
+            : '<span class="vsm-badge vsm-badge-good">● Đang trên trang</span>'));
+
+      var diffRec = tcSiteLive.stageTeacherDiffs[selectedSt.sessionId] || null;
+      var paperBodyHtml = '';
+      if (sfld.text) {
+        if (diffRec && diffRec.origText != null && sfld.text !== diffRec.origText) {
+          paperBodyHtml = buildTeacherBlueDiffHtml(diffRec.origText, sfld.text) + (sTyp ? '<span class="vsm-live-caret"></span>' : '');
+        } else {
+          paperBodyHtml = escHtml(sfld.text) + (sTyp ? '<span class="vsm-live-caret"></span>' : '');
+        }
+      } else {
+        paperBodyHtml = '<div style="color:#64748b;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;font-size:14px;">' +
+          '<div style="font-weight:700;color:#4338ca;margin-bottom:6px;">📍 ' + escHtml(selectedSt.currentStep || 'Đang ở phòng viết bài') + '</div>' +
+          '<div>👀 Học viên chưa bắt đầu gõ vào ô bài viết. Ngay khi bạn gõ chữ đầu tiên, nội dung sẽ hiện trực tiếp tại đây!</div>' +
+          (selectedSt.lastAction ? '<div style="margin-top:8px;font-size:12.5px;color:#475569;">Thao tác gần nhất: ' + escHtml(selectedSt.lastAction) + '</div>' : '') +
+        '</div>';
+      }
 
       canvasHtml =
         '<div class="vsm-sc-head">' +
@@ -3946,19 +4638,16 @@
             (selectedSt.topicTitle ? '<span style="font-size:12px;color:#64748b;font-weight:600;">📌 ' + escHtml(selectedSt.topicTitle) + '</span>' : '') +
           '</div>' +
           '<div class="vsm-sc-tools">' +
+            '<button type="button" class="vsm-sb-btn blue" style="padding:4px 10px;" data-canvas-act="edit-start" data-sid="' + escHtml(selectedSt.sessionId) + '">✏️ Sửa bài (chữ xanh)</button>' +
+            '<button type="button" class="vsm-sb-btn ' + (sPaused ? 'green' : 'amber') + '" style="padding:4px 10px;" data-canvas-act="toggle-pause" data-sid="' + escHtml(selectedSt.sessionId) + '">' + (sPaused ? '▶️ Cho gõ tiếp' : '⏸️ Tạm dừng gõ') + '</button>' +
+            (diffRec ? '<button type="button" class="vsm-sb-btn" style="padding:4px 8px;font-size:11px;" data-canvas-act="clear-blue" data-sid="' + escHtml(selectedSt.sessionId) + '">Tắt tô xanh</button>' : '') +
             '<button type="button" class="vsm-sb-btn" style="padding:4px 8px;" data-canvas-act="font-dec" title="Giảm cỡ chữ">A-</button>' +
             '<button type="button" class="vsm-sb-btn" style="padding:4px 8px;" data-canvas-act="font-inc" title="Tăng cỡ chữ chiếu lớp">A+</button>' +
             (sfld.text ? '<button type="button" class="vsm-sb-btn" style="padding:4px 9px;" data-canvas-act="copy" data-sid="' + escHtml(selectedSt.sessionId) + '">📋 Copy</button>' : '') +
           '</div>' +
         '</div>' +
         '<div class="vsm-sc-paper" data-stage-scroll="' + escHtml(selectedSt.sessionId) + '" style="font-size:' + tcSiteLive.stageFontSize + 'px;">' +
-          (sfld.text
-            ? (escHtml(sfld.text) + (sTyp ? '<span class="vsm-live-caret"></span>' : ''))
-            : '<div style="color:#64748b;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;font-size:14px;">' +
-                '<div style="font-weight:700;color:#4338ca;margin-bottom:6px;">📍 ' + escHtml(selectedSt.currentStep || 'Đang ở phòng viết bài') + '</div>' +
-                '<div>👀 Học viên chưa bắt đầu gõ vào ô bài viết. Ngay khi bạn gõ chữ đầu tiên, nội dung sẽ hiện trực tiếp tại đây!</div>' +
-                (selectedSt.lastAction ? '<div style="margin-top:8px;font-size:12.5px;color:#475569;">Thao tác gần nhất: ' + escHtml(selectedSt.lastAction) + '</div>' : '') +
-              '</div>') +
+          paperBodyHtml +
         '</div>';
     }
 
