@@ -3010,18 +3010,22 @@
     try {
       var snap = collectLiveWorkSnapshot();
       var payload = buildLivePresencePayload(snap);
-      var sig = [
-        payload.content, payload.result, payload.tabVisible ? '1' : '0',
-        payload.tabSwitchCount, payload.isTyping ? '1' : '0',
-        payload.totalWords, payload.answeredCount, payload.speakingStatus,
-        payload.recordedAudioCount, payload.preview.slice(0, 60)
+      // Chỉ re-track Presence khi trạng thái tổng thể đổi (tránh spam leave+join liên tục khi đang gõ)
+      var coarseSig = [
+        payload.content, payload.tabVisible ? '1' : '0', payload.speakingStatus
       ].join('|');
 
       var now = Date.now();
-      if (!force && sig === liveLastPresenceSig && (now - liveLastPresenceAt) < 25000) {
-        return;
+      var minGap = liveTeacherWatching ? 45000 : 25000;
+      if (!force) {
+        if (coarseSig === liveLastPresenceSig && (now - liveLastPresenceAt) < minGap) {
+          return;
+        }
+        if (coarseSig !== liveLastPresenceSig && (now - liveLastPresenceAt) < 8000) {
+          return;
+        }
       }
-      liveLastPresenceSig = sig;
+      liveLastPresenceSig = coarseSig;
       liveLastPresenceAt = now;
       liveChannel.track(payload);
     } catch (_) {}
@@ -3132,8 +3136,11 @@
     if (liveTypingStopTimer) clearTimeout(liveTypingStopTimer);
     liveTypingStopTimer = setTimeout(function () {
       liveTypingStopTimer = null;
-      syncLivePresence(false);
-      if (liveTeacherWatching) broadcastLiveWorkSnapshot(false);
+      if (liveTeacherWatching) {
+        broadcastLiveWorkSnapshot(false);
+      } else {
+        syncLivePresence(false);
+      }
     }, 3600);
   }
 
@@ -3143,8 +3150,9 @@
     if (!target || isIgnoredWorkInput(target)) return;
     if (liveTeacherWatching) {
       scheduleLiveWorkBroadcast(true);
+    } else {
+      syncLivePresence(false);
     }
-    syncLivePresence(false);
   }
 
   function onLiveWorkClickEvent() {
@@ -3292,8 +3300,11 @@
     students: {},
     audioBuffers: {}, // audioId -> { chunks:[], total, mime, label, topic, sessionId, received }
     audios: {},       // sessionId -> [{ audioId, label, topic, url, recordedAt }]
-    tickTimer: null
+    tickTimer: null,
+    presenceSyncTimer: null,
+    lastJoinPingAt: 0
   };
+  var LIVE_LEAVE_GRACE_MS = 10000;
 
   function getTeacherSiteLiveCount() {
     var count = 0;
@@ -3617,29 +3628,69 @@
     }
   }
 
+  function pruneMissingTeacherLiveStudents() {
+    var now = Date.now();
+    var removed = false;
+    Object.keys(tcSiteLive.students).forEach(function (sid) {
+      var st = tcSiteLive.students[sid];
+      if (!st) return;
+      if (st._missingSince && (now - st._missingSince) >= LIVE_LEAVE_GRACE_MS) {
+        if (!st._lastBroadcastAt || (now - st._lastBroadcastAt) >= LIVE_LEAVE_GRACE_MS) {
+          delete tcSiteLive.students[sid];
+          removed = true;
+        }
+      }
+    });
+    return removed;
+  }
+
   function syncTeacherSitePresence() {
     if (!tcSiteLive.channel) return;
     var stMap = tcSiteLive.channel.presenceState() || {};
     var alive = {};
     var now = Date.now();
+    var hasBrandNew = false;
     Object.keys(stMap).forEach(function (k) {
       var arr = stMap[k] || [];
       for (var i = 0; i < arr.length; i++) {
         var m = arr[i];
         if (!m || m.role !== 'student' || !m.sessionId) continue;
         alive[m.sessionId] = true;
-        var prev = tcSiteLive.students[m.sessionId] || {};
+        var prev = tcSiteLive.students[m.sessionId];
+        if (!prev) hasBrandNew = true;
+        prev = prev || {};
         tcSiteLive.students[m.sessionId] = Object.assign({}, prev, m, {
           fields: prev.fields || [],
+          inputItems: prev.inputItems || [],
           answers: prev.answers || [],
+          recentActions: prev.recentActions || [],
+          _missingSince: 0,
+          _lastBroadcastAt: prev._lastBroadcastAt || 0,
           _rxAt: now
         });
       }
     });
+    // Không xóa ngay khi Presence vừa phát leave (tránh nhấp nháy lúc học viên cập nhật track)
     Object.keys(tcSiteLive.students).forEach(function (sid) {
-      if (!alive[sid]) delete tcSiteLive.students[sid];
+      if (!alive[sid]) {
+        var st = tcSiteLive.students[sid];
+        if (st && !st._missingSince) st._missingSince = now;
+      }
     });
+    pruneMissingTeacherLiveStudents();
     refreshTeacherLiveViews();
+    if (hasBrandNew && tcSiteLive.watching && (now - tcSiteLive.lastJoinPingAt) > 2500) {
+      tcSiteLive.lastJoinPingAt = now;
+      requestTeacherSiteLiveSnapshot();
+    }
+  }
+
+  function scheduleTeacherPresenceSync() {
+    if (tcSiteLive.presenceSyncTimer) return;
+    tcSiteLive.presenceSyncTimer = setTimeout(function () {
+      tcSiteLive.presenceSyncTimer = null;
+      syncTeacherSitePresence();
+    }, 280);
   }
 
   function requestTeacherSiteLiveSnapshot() {
@@ -3690,19 +3741,19 @@
           config: { presence: { key: tcSiteLive.key }, broadcast: { self: false } }
         });
         tcSiteLive.channel
-          .on('presence', { event: 'sync' }, syncTeacherSitePresence)
-          .on('presence', { event: 'join' }, function () {
-            syncTeacherSitePresence();
-            if (tcSiteLive.watching) requestTeacherSiteLiveSnapshot();
-          })
-          .on('presence', { event: 'leave' }, syncTeacherSitePresence)
+          .on('presence', { event: 'sync' }, scheduleTeacherPresenceSync)
+          .on('presence', { event: 'join' }, scheduleTeacherPresenceSync)
+          .on('presence', { event: 'leave' }, scheduleTeacherPresenceSync)
           .on('broadcast', { event: 'live_work_update' }, function (msg) {
             var p = msg && msg.payload;
             if (!p || !p.sessionId) return;
             var prev = tcSiteLive.students[p.sessionId] || {};
+            var now = Date.now();
             tcSiteLive.students[p.sessionId] = Object.assign({}, prev, p, {
               role: 'student',
-              _rxAt: Date.now()
+              _missingSince: 0,
+              _lastBroadcastAt: now,
+              _rxAt: now
             });
             refreshTeacherLiveViews();
           })
@@ -3721,12 +3772,15 @@
 
         if (!tcSiteLive.tickTimer) {
           tcSiteLive.tickTimer = setInterval(function () {
-            if (isTeacherLiveViewingAny()) {
+            var pruned = pruneMissingTeacherLiveStudents();
+            if (pruned) {
+              refreshTeacherLiveViews();
+            } else if (isTeacherLiveViewingAny()) {
               if (Object.keys(tcSiteLive.students).length > 0 || tcSiteLive.liveActive) {
                 refreshTeacherLiveViews();
               }
             }
-          }, 1200);
+          }, 1500);
         }
       } catch (_) {
         tcSiteLive.status = 'error';
@@ -3744,6 +3798,10 @@
     if (tcSiteLive.tickTimer) {
       clearInterval(tcSiteLive.tickTimer);
       tcSiteLive.tickTimer = null;
+    }
+    if (tcSiteLive.presenceSyncTimer) {
+      clearTimeout(tcSiteLive.presenceSyncTimer);
+      tcSiteLive.presenceSyncTimer = null;
     }
     try {
       if (tcSiteLive.channel) {
@@ -3987,7 +4045,7 @@
     }
 
     if (!filtered.length) {
-      listEl.innerHTML =
+      var emptyHtml =
         '<div class="vsm-sub-card" style="text-align:center;color:#475569;padding:32px 16px;">' +
           '<div style="font-size:30px;margin-bottom:8px;">📡</div>' +
           '<strong style="font-size:14.5px;color:#0f172a;">Chưa có học viên nào đang làm bài trên trang này</strong>' +
@@ -3997,13 +4055,21 @@
               : 'Mode LIVE đang bật sẵn! Ngay khi học viên vào trang này gõ bài Writing hoặc bấm Ghi âm Speaking, mọi hoạt động sẽ tự hiện ngay tại đây.') +
           '</div>' +
         '</div>';
+      if (listEl.getAttribute('data-sig') !== emptyHtml) {
+        listEl.innerHTML = emptyHtml;
+        listEl.setAttribute('data-sig', emptyHtml);
+      }
       return;
     }
 
-    listEl.innerHTML = filtered.map(function (st) {
+    var cardsHtml = filtered.map(function (st) {
       return buildTeacherLiveStudentCardHtml(st, tmState.liveShowAllSites);
     }).join('');
-    bindTeacherLiveCardButtons(listEl);
+    if (listEl.getAttribute('data-sig') !== cardsHtml) {
+      listEl.innerHTML = cardsHtml;
+      listEl.setAttribute('data-sig', cardsHtml);
+      bindTeacherLiveCardButtons(listEl);
+    }
   }
 
   function renderTeacherSiteLiveTab() {
