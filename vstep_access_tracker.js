@@ -36,6 +36,7 @@
   var SUPABASE_KEY = 'sb_publishable_2ZXHrGz7ubg2iV_hv7R2LQ_fenYyBCZ';
   var LIVE_CHANNEL_NAME = 'vstep-miss-nguyet-live-v1';
   var SUPABASE_CDN_URLS = [
+    'https://englishwithmsnguyet-dev.github.io/elearning-profile/supabase.min.js',
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
     'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js'
   ];
@@ -299,7 +300,7 @@
   function isVisible(el) {
     if (!el || el.nodeType !== 1) return false;
     var st = window.getComputedStyle(el);
-    if (!st || st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
+    if (!st || st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0 || st.pointerEvents === 'none') return false;
     var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
     if (rect && rect.width === 0 && rect.height === 0) return false;
     return true;
@@ -311,7 +312,7 @@
       '#loginOverlay',
       '#vstep-level-lock-overlay',
       '#lock-screen.active',
-      '#vstep-login-overlay',
+      '#vstep-login-overlay.active',
       '#login-overlay',
       '.login-overlay',
       '#login-modal',
@@ -1079,7 +1080,7 @@
     var style = document.createElement('style');
     style.id = 'vsm-teacher-styles';
     style.textContent = [
-      '#vsm-teacher-dock{position:fixed;left:14px;bottom:56px;z-index:999982;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}',
+      '#vsm-teacher-dock{position:fixed;left:14px;bottom:56px;z-index:2147483500;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}',
       '#vsm-live-toggle-btn{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.28);background:linear-gradient(135deg,#be123c,#e11d48);color:#fff;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;box-shadow:0 8px 22px rgba(225,29,72,0.38);transition:transform .18s,box-shadow .18s,background .18s;}',
       '#vsm-live-toggle-btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(225,29,72,0.48);}',
       '#vsm-live-toggle-btn.is-on{background:linear-gradient(135deg,#059669,#10b981);box-shadow:0 8px 24px rgba(16,185,129,0.45);}',
@@ -1088,7 +1089,7 @@
       '@keyframes vsmPulseDot{0%{box-shadow:0 0 0 0 rgba(255,255,255,0.85);}70%{box-shadow:0 0 0 8px rgba(255,255,255,0);}100%{box-shadow:0 0 0 0 rgba(255,255,255,0);}}',
       '#vsm-fab-btn{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.24);background:linear-gradient(135deg,#4338ca,#6d28d9);color:#fff;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;box-shadow:0 8px 22px rgba(67,56,202,0.34);transition:transform .18s,box-shadow .18s;}',
       '#vsm-fab-btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(67,56,202,0.46);}',
-      '#vsm-live-drawer{position:fixed;top:0;right:0;width:460px;max-width:100vw;height:100vh;z-index:999985;background:#f8fafc;border-left:1.5px solid #cbd5e1;box-shadow:-16px 0 48px rgba(15,23,42,0.28);display:none;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;}',
+      '#vsm-live-drawer{position:fixed;top:0;right:0;width:460px;max-width:100vw;height:100vh;z-index:2147483600;background:#f8fafc;border-left:1.5px solid #cbd5e1;box-shadow:-16px 0 48px rgba(15,23,42,0.28);display:none;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;}',
       '#vsm-live-drawer.open{display:flex;}',
       '#vsm-live-drawer.expanded{width:100vw;border-left:none;}',
       '.vsm-ld-head{padding:14px 16px;background:linear-gradient(135deg,#1e1b4b,#312e81 60%,#4c1d95);color:#fff;display:flex;flex-direction:column;gap:10px;flex-shrink:0;}',
@@ -1144,9 +1145,9 @@
       '.vsm-il-who{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:#0f172a;font-size:12.5px;white-space:nowrap;}',
       '.vsm-il-val{flex:1;min-width:180px;font-size:13.5px;font-weight:600;color:#1e293b;word-break:break-word;line-height:1.45;}',
       '.vsm-il-empty{font-size:12px;color:#64748b;font-style:italic;}',
-      '#vsm-inline-mini-bar{position:fixed;top:12px;right:14px;z-index:999984;display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:rgba(30,27,75,0.95);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12px;font-weight:700;box-shadow:0 10px 28px rgba(15,23,42,0.34);border:1px solid rgba(255,255,255,0.2);backdrop-filter:blur(8px);}',
+      '#vsm-inline-mini-bar{position:fixed;top:12px;right:14px;z-index:2147483550;display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:rgba(30,27,75,0.95);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12px;font-weight:700;box-shadow:0 10px 28px rgba(15,23,42,0.34);border:1px solid rgba(255,255,255,0.2);backdrop-filter:blur(8px);}',
       '#vsm-inline-mini-bar.open{display:inline-flex;}',
-      '#vsm-teacher-modal{position:fixed;inset:0;z-index:999990;background:rgba(15,23,42,0.62);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;}',
+      '#vsm-teacher-modal{position:fixed;inset:0;z-index:2147483630;background:rgba(15,23,42,0.62);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;}',
       '#vsm-teacher-modal.open{display:flex;}',
       '.vsm-dialog{width:100%;max-width:1120px;max-height:90vh;background:#ffffff;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,0.32);display:flex;flex-direction:column;overflow:hidden;}',
       '.vsm-head{padding:16px 22px;background:linear-gradient(135deg,#1e3a8a,#4f46e5);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;}',
@@ -2319,9 +2320,20 @@
 
     var sso = readPortalSSO();
 
+    // Nếu E-Learning Profile đang đăng nhập HỌC VIÊN rõ ràng -> xóa cờ giáo viên cũ còn sót trong sessionStorage
+    if (sso && !sso.isTeacher && sso.studentName && !hasSavedTeacherPortalSession()) {
+      markTeacherSession(false);
+    }
+
     // Giáo viên (Miss Nguyệt) được vào thẳng toàn bộ các trang web (kể cả khi xem thử trên localhost)
     if ((sso && sso.isTeacher) || hasSavedTeacherPortalSession() || isMarkedTeacherSession()) {
       markTeacherSession(true);
+      try {
+        if (!localStorage.getItem('vstep_student_name')) {
+          localStorage.setItem('vstep_student_name', 'PTMN');
+          localStorage.setItem('vstep_student_class', 'GV');
+        }
+      } catch (_) {}
       return;
     }
 
@@ -2601,33 +2613,60 @@
     }
   }
 
+  var liveSdkCallbacks = [];
+
   function loadSupabaseSdk(cb) {
     if (window.supabase && typeof window.supabase.createClient === 'function') {
       cb(true);
       return;
     }
+    liveSdkCallbacks.push(cb);
     if (liveSdkLoading) return;
     liveSdkLoading = true;
     var idx = 0;
+
+    function finishAll(ok) {
+      liveSdkLoading = false;
+      var cbs = liveSdkCallbacks.slice();
+      liveSdkCallbacks = [];
+      for (var i = 0; i < cbs.length; i++) {
+        try { cbs[i](ok); } catch (_) {}
+      }
+    }
+
     function tryNext() {
       if (window.supabase && typeof window.supabase.createClient === 'function') {
-        liveSdkLoading = false;
-        cb(true);
+        finishAll(true);
         return;
       }
       if (idx >= SUPABASE_CDN_URLS.length) {
-        liveSdkLoading = false;
-        cb(false);
+        finishAll(false);
         return;
       }
       var s = document.createElement('script');
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        try { s.remove(); } catch (_) {}
+        tryNext();
+      }, 6500);
       s.src = SUPABASE_CDN_URLS[idx++];
       s.async = true;
       s.onload = function () {
-        liveSdkLoading = false;
-        cb(!!(window.supabase && typeof window.supabase.createClient === 'function'));
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (window.supabase && typeof window.supabase.createClient === 'function') {
+          finishAll(true);
+        } else {
+          tryNext();
+        }
       };
       s.onerror = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         try { s.remove(); } catch (_) {}
         tryNext();
       };
@@ -3191,8 +3230,16 @@
               liveConnected = true;
               syncLivePresence(true);
               refreshTeacherWatchingState();
-            } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
+            } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
               liveConnected = false;
+              // Tự động kết nối lại sau 5 giây nếu mạng chập chờn / rớt WebSocket
+              setTimeout(function () {
+                if (!liveConnected && sessionState && !isMarkedTeacherSession()) {
+                  teardownLiveRealtime();
+                  liveInitStarted = false;
+                  ensureLiveRealtimeStarted();
+                }
+              }, 5000);
             }
           });
       } catch (_) {
@@ -3200,6 +3247,19 @@
       }
     });
   }
+
+  window.addEventListener('online', function () {
+    if (sessionState && !isMarkedTeacherSession()) {
+      if (!liveConnected) {
+        teardownLiveRealtime();
+        liveInitStarted = false;
+        ensureLiveRealtimeStarted();
+      } else {
+        syncLivePresence(true);
+        if (liveTeacherWatching) broadcastLiveWorkSnapshot(true);
+      }
+    }
+  });
 
   function teardownLiveRealtime() {
     try {
