@@ -4264,6 +4264,29 @@
     }
   }
 
+  function getVietnameseSortKey(name) {
+    var clean = String(name || '').trim().replace(/\s+/g, ' ');
+    if (!clean) return '';
+    var parts = clean.split(' ');
+    var given = parts[parts.length - 1] || '';
+    return given + ' ' + clean;
+  }
+
+  function compareLiveStudentsStable(a, b) {
+    if (tcSiteLive.stageAnon) {
+      var la = getAnonLabel(a.sessionId);
+      var lb = getAnonLabel(b.sessionId);
+      var na = parseInt(la.replace(/\D+/g, ''), 10) || 0;
+      var nb = parseInt(lb.replace(/\D+/g, ''), 10) || 0;
+      if (na !== nb) return na - nb;
+    }
+    var ka = getVietnameseSortKey(a.studentName);
+    var kb = getVietnameseSortKey(b.studentName);
+    var cmp = ka.localeCompare(kb, 'vi', { sensitivity: 'base' });
+    if (cmp !== 0) return cmp;
+    return String(a.sessionId || '').localeCompare(String(b.sessionId || ''));
+  }
+
   function getAnonLabel(sid) {
     if (!tcSiteLive.anonMap[sid]) {
       tcSiteLive.anonSeq++;
@@ -4924,12 +4947,7 @@
     var topicPool = teacherTopic ? sitePool.filter(function (st) { return doesStudentMatchTeacherTopic(st, teacherTopic); }) : sitePool;
     var activePool = (tcSiteLive.stageTopicOnly && teacherTopic) ? topicPool : sitePool;
 
-    activePool.sort(function (a, b) {
-      var aTyp = ((a.lastTypingAt && (now - a.lastTypingAt) < 4200) || (a.isTyping && (now - (a.updatedAt || 0)) < 4500)) ? 1 : 0;
-      var bTyp = ((b.lastTypingAt && (now - b.lastTypingAt) < 4200) || (b.isTyping && (now - (b.updatedAt || 0)) < 4500)) ? 1 : 0;
-      if (aTyp !== bTyp) return bTyp - aTyp;
-      return (b.updatedAt || 0) - (a.updatedAt || 0);
-    });
+    activePool.sort(compareLiveStudentsStable);
 
     // Giữ nguyên học viên đang chọn; nếu chưa chọn hoặc học viên đã rời khỏi danh sách -> tự chọn bạn đầu tiên
     var selectedSt = null;
@@ -5712,12 +5730,7 @@
     });
 
     var now = Date.now();
-    filtered.sort(function (a, b) {
-      var aHot = (a.speakingStatus === 'recording' ? 3 : 0) + (a.tabVisible === false ? 2 : 0) + ((a.lastTypingAt && (now - a.lastTypingAt) < 4200) ? 1 : 0);
-      var bHot = (b.speakingStatus === 'recording' ? 3 : 0) + (b.tabVisible === false ? 2 : 0) + ((b.lastTypingAt && (now - b.lastTypingAt) < 4200) ? 1 : 0);
-      if (aHot !== bHot) return bHot - aHot;
-      return (b.updatedAt || 0) - (a.updatedAt || 0);
-    });
+    filtered.sort(compareLiveStudentsStable);
 
     var typingCnt = pool.filter(function (s) { return (s.lastTypingAt && (now - s.lastTypingAt) < 4200) || (s.isTyping && (now - (s.updatedAt || 0)) < 4500); }).length;
     var recCnt = pool.filter(function (s) { return s.speakingStatus === 'recording'; }).length;
@@ -5776,12 +5789,7 @@
       return true;
     });
 
-    filtered.sort(function (a, b) {
-      var aAway = a.tabVisible === false ? 1 : 0;
-      var bAway = b.tabVisible === false ? 1 : 0;
-      if (aAway !== bAway) return bAway - aAway;
-      return (b.updatedAt || 0) - (a.updatedAt || 0);
-    });
+    filtered.sort(compareLiveStudentsStable);
 
     var connHtml = tcSiteLive.status === 'connected'
       ? '<span style="color:#059669;font-weight:800;">● Đã kết nối LIVE (Supabase Realtime)</span>'
