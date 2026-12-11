@@ -2552,7 +2552,245 @@
       safeStorageSet(sessionStorage, TAB_LOGIN_CACHE_KEY, JSON.stringify(cachedLoginInput));
       prefillLoginInputsFromSSO(sso);
       setTimeout(function () { prefillLoginInputsFromSSO(sso); }, 900);
+
+      // Xác thực TRỰC TIẾP với Google Sheet (chặn ngay cả khi học viên mở link bookmark trực tiếp sau khi cô bấm "Khóa lớp", đổi mật khẩu hoặc tắt web trong "Chọn web mở")
+      startLiveClassAccessMonitor(sso);
     }
+  }
+
+  var liveAuthCheckInFlight = false;
+  var liveAuthLastCheckAt = 0;
+  var liveAuthBlocked = false;
+  var liveAuthMonitorStarted = false;
+
+  function fetchPortalAuthJson(url, timeoutMs) {
+    var ms = timeoutMs || 12000;
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      function done(ok, val) {
+        if (settled) return;
+        settled = true;
+        if (ok) resolve(val);
+        else reject(val);
+      }
+
+      function tryJsonp() {
+        var cbName = '__vstep_auth_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        var script = document.createElement('script');
+        var timer = setTimeout(function () {
+          cleanup();
+          done(false, new Error('jsonp timeout'));
+        }, ms);
+        function cleanup() {
+          clearTimeout(timer);
+          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+          if (script && script.parentNode) script.parentNode.removeChild(script);
+        }
+        window[cbName] = function (data) {
+          cleanup();
+          done(true, data);
+        };
+        script.onerror = function () {
+          cleanup();
+          done(false, new Error('jsonp error'));
+        };
+        script.src = url + (url.indexOf('?') === -1 ? '?' : '&') + 'callback=' + encodeURIComponent(cbName);
+        (document.head || document.documentElement).appendChild(script);
+      }
+
+      if (typeof window.fetch === 'function') {
+        var fetchTimer = setTimeout(function () { tryJsonp(); }, ms);
+        window.fetch(url, { method: 'GET', redirect: 'follow' })
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
+          .then(function (data) {
+            clearTimeout(fetchTimer);
+            done(true, data);
+          })
+          .catch(function () {
+            clearTimeout(fetchTimer);
+            tryJsonp();
+          });
+      } else {
+        tryJsonp();
+      }
+    });
+  }
+
+  function clearRevokedStudentSession() {
+    try { localStorage.removeItem(PORTAL_SSO_KEY); } catch (_) {}
+    try { localStorage.removeItem('vstep_student_name'); } catch (_) {}
+    try { localStorage.removeItem('vstep_student_class'); } catch (_) {}
+    try { sessionStorage.removeItem(TAB_LOGIN_CACHE_KEY); } catch (_) {}
+    cachedLoginInput = null;
+    sessionState = null;
+  }
+
+  function mountRemoteAccessBlockedOverlay(code, errorMsg, studentName, classCode) {
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', function () {
+        mountRemoteAccessBlockedOverlay(code, errorMsg, studentName, classCode);
+      }, { once: true });
+      return;
+    }
+    var existing = document.getElementById('vstep-level-lock-overlay');
+    if (existing) existing.remove();
+
+    var isLocked = code === 'CLASS_LOCKED';
+    var isWrongPw = code === 'WRONG_CLASS_PASSWORD';
+    var heading = isLocked
+      ? ('Lớp ' + escHtml(classCode) + ' hiện đang tạm khóa')
+      : (isWrongPw
+        ? ('Mật khẩu lớp ' + escHtml(classCode) + ' đã thay đổi')
+        : 'Quyền truy cập không còn hiệu lực');
+    var detail = errorMsg || (isLocked
+      ? ('Lớp "' + classCode + '" hiện đang được Miss Nguyệt khóa quyền truy cập.')
+      : 'Phiên đăng nhập của bạn đã hết hiệu lực. Vui lòng quay lại E-Learning Profile để đăng nhập lại.');
+
+    var ov = document.createElement('div');
+    ov.id = 'vstep-level-lock-overlay';
+    ov.setAttribute('style', [
+      'position:fixed',
+      'inset:0',
+      'z-index:2147483647',
+      'background:rgba(15,23,42,0.95)',
+      'backdrop-filter:blur(10px)',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding:20px',
+      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'
+    ].join(';'));
+    ov.innerHTML =
+      '<div style="max-width:480px;width:100%;background:#ffffff;border-radius:22px;padding:30px 26px;text-align:center;box-shadow:0 28px 70px rgba(0,0,0,0.45);border:1px solid #fecaca;">' +
+        '<div style="width:68px;height:68px;margin:0 auto 14px;border-radius:50%;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:32px;">⛔</div>' +
+        '<h2 style="margin:0 0 10px;font-size:20px;font-weight:800;color:#0f172a;line-height:1.3;">' + heading + '</h2>' +
+        '<p style="margin:0 0 18px;font-size:14.5px;line-height:1.65;color:#475569;">' +
+          'Chào <strong>' + escHtml(studentName || 'bạn') + '</strong>! ' + escHtml(detail) +
+        '</p>' +
+        '<a href="' + PORTAL_HOME_URL + '" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;padding:13px 22px;border-radius:13px;background:linear-gradient(135deg,#4338ca,#6366f1);color:#ffffff;font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 10px 24px rgba(67,56,202,0.35);">' +
+          '⬅️ Quay về E-Learning Profile' +
+        '</a>' +
+        '<div style="margin-top:16px;">' +
+          '<button type="button" id="vstep-teacher-quick-unlock-locked" style="background:none;border:none;color:#64748b;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:underline;">' +
+            '👩‍🏫 Dành cho Giáo viên (Miss Nguyệt)' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    try { document.documentElement.style.overflow = 'hidden'; } catch (_) {}
+
+    var tcBtn = document.getElementById('vstep-teacher-quick-unlock-locked');
+    if (tcBtn) {
+      tcBtn.addEventListener('click', function () {
+        var key = window.prompt('Nhập mật khẩu Giáo viên (Miss Nguyệt):');
+        if (key && String(key).trim() === TEACHER_API_KEY) {
+          markTeacherSession(true);
+          try {
+            localStorage.setItem(PORTAL_SSO_KEY, JSON.stringify({
+              studentName: 'PTMN',
+              classCode: 'GV',
+              level: 'ALL',
+              email: '',
+              isTeacher: true,
+              updatedAt: Date.now()
+            }));
+          } catch (_) {}
+          liveAuthBlocked = false;
+          ov.remove();
+          try { document.documentElement.style.overflow = ''; } catch (_) {}
+        } else if (key !== null) {
+          window.alert('Mật khẩu giáo viên chưa chính xác.');
+        }
+      });
+    }
+  }
+
+  function verifyLiveClassAccess(initialSso) {
+    if (liveAuthCheckInFlight || liveAuthBlocked) return;
+    if (isMarkedTeacherSession() || hasSavedTeacherPortalSession() || isDemoStudentSession()) return;
+    var sso = readPortalSSO() || initialSso;
+    if (!sso || sso.isTeacher || sso.isDemo || String(sso.classCode || '').toUpperCase() === 'DEMO') return;
+    if (!sso.studentName || !sso.classCode || !sso.classPassword || !isValidPortalEmail(sso.email)) return;
+
+    liveAuthCheckInFlight = true;
+    liveAuthLastCheckAt = Date.now();
+
+    var url = ENDPOINT_URL +
+      '?action=student_login' +
+      '&classCode=' + encodeURIComponent(sso.classCode) +
+      '&classPassword=' + encodeURIComponent(sso.classPassword) +
+      '&studentName=' + encodeURIComponent(sso.studentName) +
+      '&email=' + encodeURIComponent(sso.email) +
+      '&_t=' + Date.now();
+
+    fetchPortalAuthJson(url, 12000).then(function (res) {
+      liveAuthCheckInFlight = false;
+      if (!res || typeof res !== 'object') return;
+
+      var revokeCodes = {
+        CLASS_LOCKED: true,
+        WRONG_CLASS_PASSWORD: true,
+        CLASS_NOT_FOUND: true,
+        EMAIL_MISMATCH: true,
+        NEEDS_CONFIRM: true,
+        EMAIL_IN_USE: true,
+        AUTH_INVALID: true
+      };
+
+      if (res.ok === false && revokeCodes[res.code]) {
+        liveAuthBlocked = true;
+        clearRevokedStudentSession();
+        mountRemoteAccessBlockedOverlay(res.code, res.error, sso.studentName, sso.classCode);
+        return;
+      }
+
+      if (res.ok === true && res.student) {
+        var freshAllowed = String(res.student.allowedSites == null ? 'ALL' : res.student.allowedSites).trim() || 'ALL';
+        var isToeicClass = /^(TOEIC|TC|TO)/i.test(String(sso.classCode || ''));
+        var mergedSso = Object.assign({}, sso, {
+          allowedSites: freshAllowed,
+          level: isToeicClass ? 'TOEIC' : (res.student.level || sso.level),
+          updatedAt: Date.now()
+        });
+        try { localStorage.setItem(PORTAL_SSO_KEY, JSON.stringify(mergedSso)); } catch (_) {}
+
+        if (freshAllowed.toUpperCase() !== 'ALL') {
+          var allowedList = freshAllowed.toUpperCase() === 'NONE'
+            ? []
+            : freshAllowed.split(',').map(function (x) { return x.trim(); });
+          if (allowedList.indexOf(SITE_ID) === -1) {
+            liveAuthBlocked = true;
+            sessionState = null;
+            mountClassSiteLockOverlay(sso.studentName, sso.classCode);
+          }
+        }
+      }
+    }).catch(function () {
+      // Lỗi mạng tạm thời -> không đá nhầm học viên hợp lệ
+      liveAuthCheckInFlight = false;
+    });
+  }
+
+  function startLiveClassAccessMonitor(sso) {
+    if (liveAuthMonitorStarted) return;
+    liveAuthMonitorStarted = true;
+    // Kiểm tra ngay khi vừa mở trang (kể cả khi mở trực tiếp từ bookmark)
+    verifyLiveClassAccess(sso);
+    // Kiểm tra lại mỗi 3 phút trong lúc học viên đang mở trang
+    setInterval(function () {
+      if (liveAuthBlocked || document.visibilityState === 'hidden') return;
+      verifyLiveClassAccess();
+    }, 180000);
+    // Kiểm tra lại ngay khi học viên quay lại tab sau hơn 60 giây
+    document.addEventListener('visibilitychange', function () {
+      if (liveAuthBlocked || document.visibilityState !== 'visible') return;
+      if (Date.now() - liveAuthLastCheckAt >= 60000) {
+        verifyLiveClassAccess();
+      }
+    });
   }
 
   // ==========================================================================
