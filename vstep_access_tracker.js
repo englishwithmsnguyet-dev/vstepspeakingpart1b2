@@ -2529,6 +2529,20 @@
       return;
     }
 
+    // Chặn ngay lập tức các lớp đã hết thời hạn mở truy cập (giờ Việt Nam GMT+7)
+    var expiredClsCfg = getExpiredClassConfig(sso.classCode);
+    if (expiredClsCfg) {
+      liveAuthBlocked = true;
+      clearRevokedStudentSession();
+      mountRemoteAccessBlockedOverlay(
+        'CLASS_LOCKED',
+        'Lớp "' + sso.classCode + '" đã hết thời hạn truy cập (đến hết ngày ' + expiredClsCfg.displayUntil + ') và đã được tự động khóa. Vui lòng liên hệ Miss Nguyệt nếu cần gia hạn.',
+        sso.studentName,
+        sso.classCode
+      );
+      return;
+    }
+
     if (sso.studentName && sso.classCode) {
       var reqLevel = SITE_LEVEL_MAP[SITE_ID] || 'BOTH';
       var stLevel = String(sso.level || '').toUpperCase();
@@ -2592,6 +2606,20 @@
       .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     if (!cls || !slug) return false;
     return !!LOCKED_EXAM_STUDENT_KEYS[cls + '|' + slug];
+  }
+
+  var CLASS_AUTO_LOCK_AFTER = {
+    'CB210':  { lockAtIso: '2027-01-01T00:00:00+07:00', displayUntil: '31/12/2026' },
+    'CB211':  { lockAtIso: '2027-01-01T00:00:00+07:00', displayUntil: '31/12/2026' },
+    'CB213':  { lockAtIso: '2027-01-01T00:00:00+07:00', displayUntil: '31/12/2026' },
+    'ONB103': { lockAtIso: '2027-01-01T00:00:00+07:00', displayUntil: '31/12/2026' }
+  };
+
+  function getExpiredClassConfig(classCode) {
+    var cls = String(classCode || '').toUpperCase().trim();
+    var cfg = CLASS_AUTO_LOCK_AFTER[cls];
+    if (!cfg) return null;
+    return Date.now() >= new Date(cfg.lockAtIso).getTime() ? cfg : null;
   }
 
   var liveAuthCheckInFlight = false;
@@ -2753,6 +2781,19 @@
     var sso = readPortalSSO() || initialSso;
     if (!sso || sso.isTeacher || sso.isDemo || String(sso.classCode || '').toUpperCase() === 'DEMO') return;
     if (!sso.studentName || !sso.classCode || !sso.classPassword || !isValidPortalEmail(sso.email)) return;
+
+    var expCfgNow = getExpiredClassConfig(sso.classCode);
+    if (expCfgNow) {
+      liveAuthBlocked = true;
+      clearRevokedStudentSession();
+      mountRemoteAccessBlockedOverlay(
+        'CLASS_LOCKED',
+        'Lớp "' + sso.classCode + '" đã hết thời hạn truy cập (đến hết ngày ' + expCfgNow.displayUntil + ') và đã được tự động khóa. Vui lòng liên hệ Miss Nguyệt nếu cần gia hạn.',
+        sso.studentName,
+        sso.classCode
+      );
+      return;
+    }
 
     liveAuthCheckInFlight = true;
     liveAuthLastCheckAt = Date.now();
