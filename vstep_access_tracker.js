@@ -2516,6 +2516,19 @@
       return;
     }
 
+    // Chặn ngay lập tức các học viên đã hoàn thành kỳ thi (bị Miss Nguyệt khóa quyền truy cập)
+    if (isLockedExamStudent(sso.classCode, sso.studentName)) {
+      liveAuthBlocked = true;
+      clearRevokedStudentSession();
+      mountRemoteAccessBlockedOverlay(
+        'STUDENT_EXAM_COMPLETED',
+        'Tài khoản của bạn đã được Miss Nguyệt khóa quyền truy cập sau khi hoàn thành kỳ thi. Nếu cần hỗ trợ thêm, vui lòng liên hệ Miss Nguyệt.',
+        sso.studentName,
+        sso.classCode
+      );
+      return;
+    }
+
     if (sso.studentName && sso.classCode) {
       var reqLevel = SITE_LEVEL_MAP[SITE_ID] || 'BOTH';
       var stLevel = String(sso.level || '').toUpperCase();
@@ -2556,6 +2569,30 @@
       // Xác thực TRỰC TIẾP với Google Sheet (chặn ngay cả khi học viên mở link bookmark trực tiếp sau khi cô bấm "Khóa lớp", đổi mật khẩu hoặc tắt web trong "Chọn web mở")
       startLiveClassAccessMonitor(sso);
     }
+  }
+
+  var LOCKED_EXAM_STUDENT_KEYS = {
+    'CB213|pham nhut tien': true,
+    'CB210|tran thi tien tien': true,
+    'CB210|nguyen cao ky duyen': true,
+    'CB210|nguyen vo thanh dat': true,
+    'CB210|dao ngoc han': true,
+    'CB210|tran van huu': true,
+    'CB210|tran van kim khoa': true,
+    'CB210|nguyen thanh nang': true,
+    'CB210|huynh ky nguyen': true,
+    'CB210|vo thi kim nguyen': true,
+    'CB210|vo hung sanh': true,
+    'ONB103|huynh thi kim ngan': true
+  };
+
+  function isLockedExamStudent(classCode, studentName) {
+    var cls = String(classCode || '').toUpperCase().trim();
+    var slug = String(studentName || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd')
+      .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!cls || !slug) return false;
+    return !!LOCKED_EXAM_STUDENT_KEYS[cls + '|' + slug];
   }
 
   var liveAuthCheckInFlight = false;
@@ -2639,12 +2676,15 @@
     if (existing) existing.remove();
 
     var isLocked = code === 'CLASS_LOCKED';
+    var isExamDone = code === 'STUDENT_EXAM_COMPLETED';
     var isWrongPw = code === 'WRONG_CLASS_PASSWORD';
-    var heading = isLocked
-      ? ('Lớp ' + escHtml(classCode) + ' hiện đang tạm khóa')
-      : (isWrongPw
-        ? ('Mật khẩu lớp ' + escHtml(classCode) + ' đã thay đổi')
-        : 'Quyền truy cập không còn hiệu lực');
+    var heading = isExamDone
+      ? 'Tài khoản đã khóa sau kỳ thi'
+      : (isLocked
+        ? ('Lớp ' + escHtml(classCode) + ' hiện đang tạm khóa')
+        : (isWrongPw
+          ? ('Mật khẩu lớp ' + escHtml(classCode) + ' đã thay đổi')
+          : 'Quyền truy cập không còn hiệu lực'));
     var detail = errorMsg || (isLocked
       ? ('Lớp "' + classCode + '" hiện đang được Miss Nguyệt khóa quyền truy cập.')
       : 'Phiên đăng nhập của bạn đã hết hiệu lực. Vui lòng quay lại E-Learning Profile để đăng nhập lại.');
