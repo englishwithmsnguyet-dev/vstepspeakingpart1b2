@@ -2582,8 +2582,7 @@
     'CB210|nguyen thanh nang': true,
     'CB210|huynh ky nguyen': true,
     'CB210|vo thi kim nguyen': true,
-    'CB210|vo hung sanh': true,
-    'ONB103|huynh thi kim ngan': true
+    'CB210|vo hung sanh': true
   };
 
   function isLockedExamStudent(classCode, studentName) {
