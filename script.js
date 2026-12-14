@@ -6,7 +6,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     try {
     // App State
-    const state = {
+    const state = window.state = {
         studentName: 'Khách',
         isAudio: true,
         isDark: false,
@@ -15,6 +15,12 @@ document.addEventListener('DOMContentLoaded', () => {
         unlockedTabs: {},
         voiceMode: 'studio'
     };
+
+    window.getPart1StudentIdentity = () => ({
+        name: state.studentName || '',
+        classCode: state.studentClass || window._currentClass || '',
+        isTeacher: state.userRole === 'teacher' || String(state.studentClass || '').trim().toUpperCase() === 'GV' || window._currentUserRole === 'teacher'
+    });
 
     // DOM References
     const welcomeModal = document.getElementById('welcome-modal');
@@ -454,6 +460,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (typeof window.loadStudentProgress === 'function') {
             window.loadStudentProgress(state.studentName, state.studentClass);
+        }
+        if (window.VstepPart1Grader && typeof window.VstepPart1Grader.onLoginChanged === 'function') {
+            window.VstepPart1Grader.onLoginChanged();
         }
     };
 
@@ -58630,6 +58639,16 @@ window.openFullTopicExamModal = (topicId, initialSeconds = 90, topic2Id = null) 
 
     window._fullExamTimer.totalTime = initialSeconds;
     window._fullExamTimer.timeLeft = initialSeconds;
+    window._fullExamTimer.lastBlob = null;
+    window._fullExamTimer.lastDurationSec = 0;
+    window._fullExamTimer.startedAtMs = 0;
+
+    window.getCurrentB2ExamContext = () => {
+        const st = window._fullExamState || {};
+        const topic1 = practiceTopicsData.find(t => t.id === st.topic1Id) || practiceTopicsData[0] || null;
+        const topic2 = st.seconds === 180 ? (practiceTopicsData.find(t => t.id === st.topic2Id) || null) : null;
+        return { topic1, topic2 };
+    };
 
     let overlay = document.getElementById('topic-full-exam-overlay');
     if (!overlay) {
@@ -58710,12 +58729,16 @@ window.openFullTopicExamModal = (topicId, initialSeconds = 90, topic2Id = null) 
                         <i class="fa-solid fa-download"></i> Tải bài thi của bạn (.webm)
                     </a>
                 </div>
+                <div id="full-exam-grader-slot"></div>
             </div>
         </div>
     `;
 
     renderExamQuestionsHtml();
     overlay.style.display = 'flex';
+    if (window.VstepPart1Grader && typeof window.VstepPart1Grader.onModalOpened === 'function') {
+        window.VstepPart1Grader.onModalOpened(window.getCurrentB2ExamContext());
+    }
 };
 
 window.openFullPartExamModal = (preferredTopic1Id = null) => {
@@ -58763,6 +58786,9 @@ window.setFullExamTime = (seconds, btnEl) => {
     }
     // Update questions display for single vs full mode
     renderExamQuestionsHtml();
+    if (window.VstepPart1Grader && typeof window.VstepPart1Grader.onContextUpdated === 'function' && typeof window.getCurrentB2ExamContext === 'function') {
+        window.VstepPart1Grader.onContextUpdated(window.getCurrentB2ExamContext());
+    }
 };
 
 window.startFullTopicRecording = async (topicId) => {
@@ -58788,8 +58814,16 @@ window.startFullTopicRecording = async (topicId) => {
         };
 
         recorder.onstop = () => {
+            let finalBlob = null;
+            let elapsedSec = 0;
             try {
                 const blob = new Blob(window._fullExamTimer.chunks, { type: recorder.mimeType || 'audio/webm' });
+                finalBlob = blob;
+                elapsedSec = window._fullExamTimer.startedAtMs
+                    ? Math.max(1, Math.round((Date.now() - window._fullExamTimer.startedAtMs) / 1000))
+                    : Math.max(1, (window._fullExamTimer.totalTime || 90) - (window._fullExamTimer.timeLeft || 0));
+                window._fullExamTimer.lastBlob = blob;
+                window._fullExamTimer.lastDurationSec = elapsedSec;
                 if (window._fullExamTimer.blobUrl) URL.revokeObjectURL(window._fullExamTimer.blobUrl);
                 window._fullExamTimer.blobUrl = URL.createObjectURL(blob);
 
@@ -58827,12 +58861,23 @@ window.startFullTopicRecording = async (topicId) => {
 
                 const wave = document.getElementById('full-exam-wave');
                 if (wave) wave.classList.remove('active');
+
+                if (finalBlob && window.VstepPart1Grader && typeof window.VstepPart1Grader.onRecordingReady === 'function') {
+                    const ctx = typeof window.getCurrentB2ExamContext === 'function' ? window.getCurrentB2ExamContext() : null;
+                    window.VstepPart1Grader.onRecordingReady(finalBlob, elapsedSec, ctx);
+                }
             }
         };
 
         playExamDoubleBeep();
         recorder.start(1000);
         window._fullExamTimer.isRecording = true;
+        window._fullExamTimer.startedAtMs = Date.now();
+        window._fullExamTimer.lastBlob = null;
+        window._fullExamTimer.lastDurationSec = 0;
+        if (window.VstepPart1Grader && typeof window.VstepPart1Grader.onRecordingReset === 'function') {
+            window.VstepPart1Grader.onRecordingReset();
+        }
 
         const badge = document.getElementById('full-exam-badge');
         if (badge) {
@@ -58943,6 +58988,12 @@ window.resetFullTopicRecording = () => {
     if (resetBtn) resetBtn.style.display = 'none';
     if (playback) playback.style.display = 'none';
     if (wave) wave.classList.remove('active');
+    window._fullExamTimer.lastBlob = null;
+    window._fullExamTimer.lastDurationSec = 0;
+    window._fullExamTimer.startedAtMs = 0;
+    if (window.VstepPart1Grader && typeof window.VstepPart1Grader.onRecordingReset === 'function') {
+        window.VstepPart1Grader.onRecordingReset();
+    }
 };
 
 // Auto-initialize topic 1, permissions, and benefits favorites on load
