@@ -6149,6 +6149,599 @@
     }
   }
 
+  // ==========================================================================
+  // 8. ĐỒNG BỘ & CÔ LẬP TIẾN ĐỘ LÀM BÀI THEO TÊN + LỚP (LOCAL VAULT + CLOUD)
+  // - Tự động tách riêng tiến độ theo từng học viên (không lẫn bài khi dùng chung máy)
+  // - Tự động sao lưu & khôi phục đa thiết bị qua Firebase RTDB (đổi máy vẫn giữ nguyên tiến độ)
+  // - Không đụng chạm các web đã có đồng bộ cloud riêng (Luyện viết câu, Phòng viết luận)
+  // ==========================================================================
+  var PROGRESS_RTDB_BASE = 'https://vstep6868-default-rtdb.firebaseio.com/vstep_unified_progress_v1';
+  var PROGRESS_VAULT_PREFIX = 'vstep_prog_vault_v1__';
+  var PROGRESS_OWNER_PREFIX = 'vstep_prog_owner_v1__';
+  var PROGRESS_META_PREFIX = 'vstep_prog_meta_v1__';
+
+  var SITE_PROGRESS_SPECS = {
+    'vsteplistening': {
+      bucket: 'vsteplistening',
+      exact: ['vstep-listening-progress', 'vstep-dictation-progress'],
+      prefixes: []
+    },
+    'luyennghechongdiec': {
+      bucket: 'luyennghechongdiec',
+      exact: [],
+      prefixes: ['vstep_day_']
+    },
+    'luyennghetangcuong': {
+      bucket: 'luyennghetangcuong',
+      exact: ['vstepListeningAnswers', 'vstepListeningTimes'],
+      prefixes: []
+    },
+    'vsteplisteningmocktests': {
+      bucket: 'vsteplisteningmocktests',
+      exact: [],
+      prefixes: ['vstep_saved_progress_']
+    },
+    'vstepreadingskills': {
+      bucket: 'vstepreadingskills',
+      perStudentKeys: true,
+      exact: ['vstep_progress', 'vstep_mini_practices', 'vstep_mock_exam', 'vstep_saved_vocab'],
+      prefixes: ['vstep_progress_', 'vstep_mini_practices_', 'vstep_mock_exam_', 'vstep_saved_vocab_'],
+      excludeExact: ['vstep_progress_latest_key']
+    },
+    'vstepreadingmocktests': {
+      bucket: 'vstepreadingmocktests',
+      exact: ['vstep_reading_history', 'vstep_saved_exam_progress', 'vstep_postreading_viewed', 'vstep_pretest_mastered'],
+      prefixes: []
+    },
+    'vstepbasicwriting': {
+      bucket: 'vstepbasicwriting',
+      exact: ['studentProgress'],
+      prefixes: []
+    },
+    'sentencewritingpractice': { nativeCloud: true },
+    'vstepwritingtask1b1': {
+      bucket: 'shared_writing_letters_lesson',
+      exact: ['vstep_extra_practice_results', 'vstep_recitation_results', 'vstep_full_practice_results'],
+      prefixes: ['vstep_draft_recitation_', 'vstep_draft_full_practice_', 'vstep_draft_extra_practice_']
+    },
+    'vstepwritingtask1b2': {
+      bucket: 'shared_writing_letters_lesson',
+      exact: ['vstep_extra_practice_results', 'vstep_recitation_results', 'vstep_full_practice_results'],
+      prefixes: ['vstep_draft_recitation_', 'vstep_draft_full_practice_', 'vstep_draft_extra_practice_']
+    },
+    'vstepwritingtask2b1': {
+      bucket: 'vstepwritingtask2b1',
+      exact: ['vstep_completed_outlines', 'vstep_completed_essays'],
+      prefixes: ['vstep_recitation_save_']
+    },
+    'vstepwritingtask2b2': {
+      bucket: 'vstepwritingtask2b2',
+      exact: ['vstep_b2_completed_essays', 'vstep_b2_completed_outlines'],
+      prefixes: ['vstep_b2_recitation_save_']
+    },
+    'vstepwritingtask1practice': {
+      bucket: 'shared_letter_practice_b1',
+      exact: ['letter_gamify_stats', 'letter_selected_ideas', 'letter_history'],
+      prefixes: ['letter_draft_', 'letter_saved_time_']
+    },
+    'vstepwritingtask1practice-b1': {
+      bucket: 'shared_letter_practice_b1',
+      exact: ['letter_gamify_stats', 'letter_selected_ideas', 'letter_history'],
+      prefixes: ['letter_draft_', 'letter_saved_time_']
+    },
+    'vstepwritingtask1practice-b2': {
+      bucket: 'shared_letter_practice_b2',
+      exact: ['vstep_letters_b2_history', 'vstep_letters_b2_drafts', 'vstep_letters_b2_selected_ideas_v2'],
+      prefixes: []
+    },
+    'writingtask1practice-b2nangcao': {
+      bucket: 'shared_letter_practice_b2',
+      exact: ['vstep_letters_b2_history', 'vstep_letters_b2_drafts', 'vstep_letters_b2_selected_ideas_v2'],
+      prefixes: []
+    },
+    'vstepwritingpractice-b1': { nativeCloud: true },
+    'vstepwritingpractice-b2': { nativeCloud: true },
+    'vstepwritingmocktests': { nativeCloud: true },
+    'vstepspeakingmocktests': { nativeCloud: true },
+    'vstepspeakingpart1b1': {
+      bucket: 'vstepspeakingpart1b1',
+      exact: ['vstep_sp1_learning_progress'],
+      prefixes: []
+    },
+    'vstepspeakingpart1b2': {
+      bucket: 'vstepspeakingpart1b2',
+      perStudentKeys: true,
+      exact: [],
+      prefixes: ['vstep_progress_'],
+      excludeExact: ['vstep_progress_latest_key']
+    },
+    'speakingpart2b1': {
+      bucket: 'speakingpart2b1',
+      exact: ['vstep_sp2_learning_progress'],
+      prefixes: []
+    },
+    'speakingpart2b2': {
+      bucket: 'speakingpart2b2',
+      perStudentKeys: true,
+      exact: ['vstep_sp2_b2_progress'],
+      prefixes: ['vstep_sp2_b2_progress_']
+    },
+    'speakingpart3b1': {
+      bucket: 'speakingpart3b1',
+      exact: ['vstep_sp3_completed_topics'],
+      prefixes: []
+    },
+    'speakingpart3b2': {
+      bucket: 'speakingpart3b2',
+      exact: ['vstep_sp3_b2_completed_topics'],
+      prefixes: []
+    },
+    'vstepmocktests': {
+      bucket: 'vstepmocktests',
+      perStudentKeys: true,
+      exact: [],
+      prefixes: ['vstep_mock_progress_']
+    },
+    'listeningpartpractice': {
+      bucket: 'listeningpartpractice',
+      exact: ['vstep_lp1_progress'],
+      prefixes: ['vstep_lp1_']
+    },
+    'pronunciation': {
+      bucket: 'pronunciation',
+      exact: ['pronunciation_progress', 'ngu_am_progress'],
+      prefixes: ['pronun_progress_']
+    }
+  };
+
+  function buildProgressStudentSlug(name, classCode) {
+    var cleanName = stripTones(name).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    var cleanCls = stripTones(normalizeClassCode(classCode)).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    if (!cleanName) return '';
+    return cleanCls ? (cleanCls + '__' + cleanName) : cleanName;
+  }
+
+  function isKeyManagedByProgressSpec(key, spec, studentNameOpt) {
+    if (!key || !spec || spec.nativeCloud) return false;
+    if (
+      key.indexOf(PROGRESS_VAULT_PREFIX) === 0 ||
+      key.indexOf(PROGRESS_OWNER_PREFIX) === 0 ||
+      key.indexOf(PROGRESS_META_PREFIX) === 0 ||
+      key === PORTAL_SSO_KEY
+    ) return false;
+    if (spec.excludeExact && spec.excludeExact.indexOf(key) !== -1) return false;
+
+    var matched = false;
+    if (spec.exact && spec.exact.indexOf(key) !== -1) matched = true;
+    if (!matched && spec.prefixes) {
+      for (var i = 0; i < spec.prefixes.length; i++) {
+        if (key.indexOf(spec.prefixes[i]) === 0) {
+          matched = true;
+          break;
+        }
+      }
+    }
+    if (!matched) return false;
+
+    // Với web vốn đã đặt tên học viên vào key (perStudentKeys: true), chỉ đồng bộ key khớp tên học viên hiện tại
+    if (spec.perStudentKeys && studentNameOpt) {
+      var isExactMatch = spec.exact && spec.exact.indexOf(key) !== -1;
+      if (!isExactMatch) {
+        var nameNorm = stripTones(studentNameOpt).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        var nameCompact = stripTones(studentNameOpt).replace(/[^a-z0-9]+/g, '');
+        var keyLow = String(key).toLowerCase();
+        if (nameNorm && keyLow.indexOf(nameNorm) === -1 && (!nameCompact || keyLow.indexOf(nameCompact) === -1)) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function stableProgressHash(kvMap) {
+    var keys = Object.keys(kvMap || {}).sort();
+    var parts = [];
+    for (var i = 0; i < keys.length; i++) {
+      parts.push(keys[i] + '=' + String(kvMap[keys[i]]));
+    }
+    return simpleHash(parts.join('\u0001'));
+  }
+
+  var progSync = {
+    initialized: false,
+    activeSlug: '',
+    activeName: '',
+    activeClass: '',
+    isCloudAllowed: false,
+    internalMutation: false,
+    pushTimer: null,
+    dirty: false,
+    origSetItem: null,
+    origRemoveItem: null
+  };
+
+  function getProgressSpecForSite(siteIdOpt) {
+    var sid = String(siteIdOpt || SITE_ID || '').toLowerCase();
+    return SITE_PROGRESS_SPECS[sid] || null;
+  }
+
+  function rawLocalGet(k) {
+    try { return localStorage.getItem(k); } catch (_) { return null; }
+  }
+  function rawLocalSet(k, v) {
+    progSync.internalMutation = true;
+    try {
+      if (progSync.origSetItem) progSync.origSetItem.call(localStorage, k, v);
+      else localStorage.setItem(k, v);
+    } catch (_) {}
+    progSync.internalMutation = false;
+  }
+  function rawLocalRemove(k) {
+    progSync.internalMutation = true;
+    try {
+      if (progSync.origRemoveItem) progSync.origRemoveItem.call(localStorage, k);
+      else localStorage.removeItem(k);
+    } catch (_) {}
+    progSync.internalMutation = false;
+  }
+
+  function collectActiveProgressMap(spec, studentNameOpt) {
+    var out = {};
+    var totalBytes = 0;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!isKeyManagedByProgressSpec(k, spec, studentNameOpt)) continue;
+        var val = rawLocalGet(k);
+        if (val == null || val === '') continue;
+        if (val.length > 250000) continue;
+        if (totalBytes + val.length > 600000) continue;
+        out[k] = val;
+        totalBytes += val.length;
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  function clearActiveProgressKeys(spec, studentNameOpt) {
+    if (spec.perStudentKeys) return;
+    var toRemove = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (isKeyManagedByProgressSpec(k, spec, studentNameOpt)) toRemove.push(k);
+      }
+    } catch (_) {}
+    for (var j = 0; j < toRemove.length; j++) {
+      rawLocalRemove(toRemove[j]);
+    }
+  }
+
+  function applyProgressMapToLocal(spec, targetMap, studentNameOpt) {
+    clearActiveProgressKeys(spec, studentNameOpt);
+    var keys = Object.keys(targetMap || {});
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (!isKeyManagedByProgressSpec(k, spec, studentNameOpt)) continue;
+      if (typeof targetMap[k] === 'string') rawLocalSet(k, targetMap[k]);
+    }
+  }
+
+  function vaultKeyFor(siteId, slug) {
+    return PROGRESS_VAULT_PREFIX + String(siteId).toLowerCase() + '__' + slug;
+  }
+  function ownerKeyFor(spec) {
+    return PROGRESS_OWNER_PREFIX + (spec.bucket || SITE_ID);
+  }
+  function metaKeyFor(siteId, slug) {
+    return PROGRESS_META_PREFIX + String(siteId).toLowerCase() + '__' + slug;
+  }
+
+  function readLocalVault(siteId, slug) {
+    var parsed = safeJsonParse(rawLocalGet(vaultKeyFor(siteId, slug)));
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (!parsed.data || typeof parsed.data !== 'object') return null;
+    return parsed;
+  }
+
+  function writeLocalVault(siteId, slug, kvMap, updatedAtMs) {
+    var payload = {
+      siteId: String(siteId).toLowerCase(),
+      slug: slug,
+      updatedAt: updatedAtMs || Date.now(),
+      data: kvMap || {}
+    };
+    rawLocalSet(vaultKeyFor(siteId, slug), JSON.stringify(payload));
+    rawLocalSet(metaKeyFor(siteId, slug), JSON.stringify({ updatedAt: payload.updatedAt, hash: stableProgressHash(kvMap) }));
+    return payload;
+  }
+
+  function showProgressSyncToast(text) {
+    try {
+      if (!document.body) return;
+      var old = document.getElementById('vstep-progsync-toast');
+      if (old) old.remove();
+      var el = document.createElement('div');
+      el.id = 'vstep-progsync-toast';
+      el.textContent = text;
+      el.setAttribute('style', [
+        'position:fixed',
+        'top:16px',
+        'right:16px',
+        'z-index:2147483600',
+        'padding:10px 15px',
+        'border-radius:12px',
+        'background:linear-gradient(135deg,#059669,#10b981)',
+        'color:#ffffff',
+        'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif',
+        'font-size:13px',
+        'font-weight:700',
+        'box-shadow:0 10px 28px rgba(5,150,105,0.35)',
+        'transition:opacity 0.35s ease'
+      ].join(';'));
+      document.body.appendChild(el);
+      setTimeout(function () {
+        el.style.opacity = '0';
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
+      }, 3200);
+    } catch (_) {}
+  }
+
+  function pushProgressToCloud(siteId, slug, studentName, classCode, kvMap, updatedAtMs, useKeepalive) {
+    if (!siteId || !slug || !kvMap) return Promise.resolve({ ok: false, skipped: true });
+    var keyList = Object.keys(kvMap);
+    if (!keyList.length) return Promise.resolve({ ok: false, skipped: true });
+    var dataJson = JSON.stringify(kvMap);
+    if (dataJson.length > 620000) return Promise.resolve({ ok: false, skipped: true });
+
+    var url = PROGRESS_RTDB_BASE + '/' + encodeURIComponent(String(siteId).toLowerCase()) + '/' + encodeURIComponent(slug) + '.json';
+    var body = JSON.stringify({
+      siteId: String(siteId).toLowerCase(),
+      siteName: SITE_NAME,
+      studentName: studentName || '',
+      classCode: normalizeClassCode(classCode || ''),
+      updatedAt: updatedAtMs || Date.now(),
+      keyCount: keyList.length,
+      dataJson: dataJson
+    });
+    return fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: body,
+      keepalive: !!useKeepalive
+    }).then(function (res) {
+      return { ok: res.ok, status: res.status };
+    }).catch(function () {
+      return { ok: false };
+    });
+  }
+
+  function pullProgressFromCloud(siteId, slug) {
+    if (!siteId || !slug) return Promise.resolve(null);
+    var url = PROGRESS_RTDB_BASE + '/' + encodeURIComponent(String(siteId).toLowerCase()) + '/' + encodeURIComponent(slug) + '.json';
+    return fetch(url, { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (doc) {
+        if (!doc || typeof doc !== 'object' || typeof doc.dataJson !== 'string') return null;
+        var parsed = safeJsonParse(doc.dataJson);
+        if (!parsed || typeof parsed !== 'object') return null;
+        return {
+          updatedAt: Number(doc.updatedAt) || 0,
+          data: parsed
+        };
+      })
+      .catch(function () { return null; });
+  }
+
+  function triggerSafeOneShotReload(siteId, slug, studentName) {
+    var guardKey = 'vstep_prog_reloaded_v1_' + String(siteId).toLowerCase() + '_' + slug;
+    if (safeStorageGet(sessionStorage, guardKey) === '1') return false;
+    safeStorageSet(sessionStorage, guardKey, '1');
+    safeStorageSet(sessionStorage, 'vstep_prog_toast_v1_' + String(siteId).toLowerCase(), studentName || '');
+    try { window.location.reload(); } catch (_) {}
+    return true;
+  }
+
+  function flushCurrentProgress(useKeepalive) {
+    var spec = getProgressSpecForSite(SITE_ID);
+    if (!spec || spec.nativeCloud || !progSync.activeSlug) return;
+    progSync.dirty = false;
+    if (progSync.pushTimer) {
+      clearTimeout(progSync.pushTimer);
+      progSync.pushTimer = null;
+    }
+    var currentMap = collectActiveProgressMap(spec, progSync.activeName);
+    var nowMs = Date.now();
+    writeLocalVault(SITE_ID, progSync.activeSlug, currentMap, nowMs);
+    if (progSync.isCloudAllowed && Object.keys(currentMap).length > 0) {
+      pushProgressToCloud(SITE_ID, progSync.activeSlug, progSync.activeName, progSync.activeClass, currentMap, nowMs, !!useKeepalive);
+    }
+  }
+
+  function scheduleProgressPush() {
+    if (!progSync.activeSlug) return;
+    progSync.dirty = true;
+    if (progSync.pushTimer) clearTimeout(progSync.pushTimer);
+    progSync.pushTimer = setTimeout(function () {
+      flushCurrentProgress(false);
+    }, 1800);
+  }
+
+  function installStorageHookForProgress(spec) {
+    if (progSync.origSetItem || !window.Storage || !Storage.prototype) return;
+    progSync.origSetItem = Storage.prototype.setItem;
+    progSync.origRemoveItem = Storage.prototype.removeItem;
+
+    Storage.prototype.setItem = function (key, value) {
+      progSync.origSetItem.call(this, key, value);
+      if (this === localStorage && !progSync.internalMutation && progSync.activeSlug) {
+        if (isKeyManagedByProgressSpec(String(key || ''), spec, progSync.activeName)) {
+          scheduleProgressPush();
+        }
+      }
+    };
+
+    Storage.prototype.removeItem = function (key) {
+      progSync.origRemoveItem.call(this, key);
+      if (this === localStorage && !progSync.internalMutation && progSync.activeSlug) {
+        if (isKeyManagedByProgressSpec(String(key || ''), spec, progSync.activeName)) {
+          scheduleProgressPush();
+        }
+      }
+    };
+  }
+
+  function resolveIdentityForProgressSync() {
+    // 1. Giáo viên / Demo vẫn được cô lập local vault riêng để không ghi đè bài học viên thật
+    var sso = readPortalSSO();
+    if (isMarkedTeacherSession() || (sso && sso.isTeacher)) {
+      return { name: 'PTMN', classCode: 'GV', isCloudAllowed: false };
+    }
+    if (sso && !sso.isTeacher && (sso.isDemo || String(sso.classCode || '').toUpperCase() === 'DEMO')) {
+      return { name: sso.studentName || 'Demo', classCode: 'DEMO', isCloudAllowed: false };
+    }
+    if (sso && !sso.isTeacher && sso.studentName && !isPlaceholderName(sso.studentName)) {
+      return { name: sso.studentName, classCode: sso.classCode || '', isCloudAllowed: true };
+    }
+    var det = detectStudentIdentity();
+    if (det && det.name && !isPlaceholderName(det.name)) {
+      var isT = isTeacherAccount(det.name, det.classCode);
+      var isDemo = String(det.classCode || '').toUpperCase() === 'DEMO';
+      return { name: det.name, classCode: det.classCode || '', isCloudAllowed: !isT && !isDemo };
+    }
+    return null;
+  }
+
+  function activateProgressSyncForIdentity(identity, isAfterInitialLoad) {
+    var spec = getProgressSpecForSite(SITE_ID);
+    if (!spec || spec.nativeCloud || !identity || !identity.name) return;
+
+    var slug = buildProgressStudentSlug(identity.name, identity.classCode);
+    if (!slug) return;
+    if (progSync.activeSlug === slug) return;
+
+    installStorageHookForProgress(spec);
+
+    var ownerStorageKey = ownerKeyFor(spec);
+    var desiredOwnerToken = String(SITE_ID).toLowerCase() + '|' + slug;
+    var prevOwnerToken = rawLocalGet(ownerStorageKey) || '';
+
+    var beforeMap = collectActiveProgressMap(spec, identity.name);
+    var beforeHash = stableProgressHash(beforeMap);
+    var localChanged = false;
+
+    // 1. Nếu trước đó là học viên KHÁC (hoặc web khác dùng chung key) trên cùng trình duyệt -> cất bài cũ vào vault & đổi sang vault học viên mới
+    if (!spec.perStudentKeys && prevOwnerToken && prevOwnerToken !== desiredOwnerToken) {
+      var parts = prevOwnerToken.split('|');
+      var prevSite = parts[0] || String(SITE_ID).toLowerCase();
+      var prevSlug = parts[1] || '';
+      if (prevSlug) {
+        var prevActiveMap = collectActiveProgressMap(spec, null);
+        if (Object.keys(prevActiveMap).length > 0) {
+          writeLocalVault(prevSite, prevSlug, prevActiveMap, Date.now());
+          if (prevSlug.indexOf('gv__') !== 0 && prevSlug.indexOf('demo__') !== 0) {
+            pushProgressToCloud(prevSite, prevSlug, '', '', prevActiveMap, Date.now(), false);
+          }
+        }
+      }
+      var myVault = readLocalVault(SITE_ID, slug);
+      applyProgressMapToLocal(spec, myVault ? myVault.data : {}, identity.name);
+      var afterSwapHash = stableProgressHash(collectActiveProgressMap(spec, identity.name));
+      if (afterSwapHash !== beforeHash) localChanged = true;
+    }
+
+    rawLocalSet(ownerStorageKey, desiredOwnerToken);
+    progSync.activeSlug = slug;
+    progSync.activeName = identity.name;
+    progSync.activeClass = identity.classCode || '';
+    progSync.isCloudAllowed = !!identity.isCloudAllowed;
+
+    // Đảm bảo dữ liệu local hiện tại của học viên có bản ghi vault
+    var curMap = collectActiveProgressMap(spec, identity.name);
+    var curMeta = safeJsonParse(rawLocalGet(metaKeyFor(SITE_ID, slug))) || {};
+    var localUpdatedAt = Number(curMeta.updatedAt) || 0;
+    if (Object.keys(curMap).length > 0 && !localUpdatedAt) {
+      localUpdatedAt = Date.now();
+      writeLocalVault(SITE_ID, slug, curMap, localUpdatedAt);
+    }
+
+    // 2. Đồng bộ 2 chiều với Firebase RTDB (chỉ cho học viên thật)
+    if (progSync.isCloudAllowed) {
+      pullProgressFromCloud(SITE_ID, slug).then(function (cloudSnap) {
+        if (progSync.activeSlug !== slug) return;
+        var latestLocalMap = collectActiveProgressMap(spec, identity.name);
+        var latestLocalKeys = Object.keys(latestLocalMap);
+        var latestLocalHash = stableProgressHash(latestLocalMap);
+
+        var cloudData = cloudSnap && cloudSnap.data ? cloudSnap.data : null;
+        var cloudKeys = cloudData ? Object.keys(cloudData) : [];
+        var cloudUpdatedAt = cloudSnap ? (Number(cloudSnap.updatedAt) || 0) : 0;
+
+        if (cloudKeys.length > 0) {
+          var cloudHash = stableProgressHash(cloudData);
+          var shouldRestoreCloud = (latestLocalKeys.length === 0) || (cloudUpdatedAt > localUpdatedAt && cloudHash !== latestLocalHash);
+          if (shouldRestoreCloud) {
+            applyProgressMapToLocal(spec, cloudData, identity.name);
+            writeLocalVault(SITE_ID, slug, cloudData, cloudUpdatedAt || Date.now());
+            if (!triggerSafeOneShotReload(SITE_ID, slug, identity.name)) {
+              showProgressSyncToast('☁️ Đã đồng bộ tiến độ của ' + identity.name);
+            }
+            return;
+          }
+        }
+
+        // Nếu máy có tiến độ mà cloud chưa có (hoặc máy mới hơn) -> đẩy lên cloud ngay
+        if (latestLocalKeys.length > 0 && (cloudKeys.length === 0 || localUpdatedAt > cloudUpdatedAt)) {
+          pushProgressToCloud(SITE_ID, slug, identity.name, identity.classCode, latestLocalMap, localUpdatedAt || Date.now(), false);
+        }
+
+        if (localChanged && isAfterInitialLoad) {
+          triggerSafeOneShotReload(SITE_ID, slug, identity.name);
+        }
+      });
+    } else if (localChanged && isAfterInitialLoad) {
+      triggerSafeOneShotReload(SITE_ID, slug, identity.name);
+    }
+  }
+
+  function initUnifiedProgressSync() {
+    var spec = getProgressSpecForSite(SITE_ID);
+    if (!spec || spec.nativeCloud) return;
+
+    // Hiển thị thông báo nhỏ nếu vừa khôi phục tiến độ từ máy khác
+    var toastKey = 'vstep_prog_toast_v1_' + String(SITE_ID).toLowerCase();
+    var restoredName = safeStorageGet(sessionStorage, toastKey);
+    if (restoredName) {
+      safeStorageRemove(sessionStorage, toastKey);
+      var showNow = function () { showProgressSyncToast('☁️ Đã khôi phục tiến độ làm bài của ' + restoredName); };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showNow);
+      else setTimeout(showNow, 400);
+    }
+
+    // Chạy ngay nếu đã nhận diện được học viên (SSO)
+    var initId = resolveIdentityForProgressSync();
+    if (initId) {
+      activateProgressSyncForIdentity(initId, true);
+    }
+
+    // Theo dõi trường hợp học viên đăng nhập thủ công qua modal của trang
+    setInterval(function () {
+      var id = resolveIdentityForProgressSync();
+      if (id) activateProgressSyncForIdentity(id, true);
+    }, 1800);
+
+    // Đảm bảo lưu ngay lên cloud khi chuyển tab hoặc đóng trình duyệt
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden' && progSync.dirty) {
+        flushCurrentProgress(true);
+      }
+    });
+    window.addEventListener('pagehide', function () {
+      if (progSync.dirty) flushCurrentProgress(true);
+    });
+  }
+  initUnifiedProgressSync();
+
   window.VstepAccessTracker = {
     setContent: function (text) {
       if (isMarkedTeacherSession()) return;
@@ -6175,7 +6768,11 @@
       if (sessionState && opts) sendSubmissionPayload(opts, false);
     },
     openTeacherManager: openTeacherManagerModal,
+    flushProgress: function () {
+      flushCurrentProgress(false);
+    },
     flush: function () {
+      flushCurrentProgress(false);
       sendToSheet(true, false);
     }
   };
