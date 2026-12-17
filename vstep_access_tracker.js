@@ -6156,6 +6156,7 @@
   // - Không đụng chạm các web đã có đồng bộ cloud riêng (Luyện viết câu, Phòng viết luận)
   // ==========================================================================
   var PROGRESS_RTDB_BASE = 'https://vstep6868-default-rtdb.firebaseio.com/vstep_unified_progress_v1';
+  var PROGRESS_INDEX_RTDB_BASE = 'https://vstep6868-default-rtdb.firebaseio.com/vstep_progress_index_v1';
   var PROGRESS_VAULT_PREFIX = 'vstep_prog_vault_v1__';
   var PROGRESS_OWNER_PREFIX = 'vstep_prog_owner_v1__';
   var PROGRESS_META_PREFIX = 'vstep_prog_meta_v1__';
@@ -6291,8 +6292,106 @@
       bucket: 'pronunciation',
       exact: ['pronunciation_progress', 'ngu_am_progress'],
       prefixes: ['pronun_progress_']
+    },
+    'toeiclistening': {
+      bucket: 'toeiclistening',
+      exact: ['toeic_answered_questions', 'p3_trabai_learned_ids', 'p1_trabai_learned_ids'],
+      prefixes: ['p1_trabai_learned_ids_', 'p2_temp_answers_']
+    },
+    'toeicreadingpart5': {
+      bucket: 'toeicreadingpart5',
+      exact: ['toeic_r5_progress'],
+      prefixes: ['chapter_', 'test_']
+    },
+    'toeicwriting': {
+      bucket: 'toeicwriting',
+      exact: ['toeic_writing_progress'],
+      prefixes: []
+    },
+    'toeicplacementtest': {
+      bucket: 'toeicplacementtest',
+      exact: ['toeic_exam_drafts_v2', 'toeic_exam_draft_v1'],
+      prefixes: []
     }
   };
+
+  function computeProgressSummaryText(siteId, kvMap) {
+    var keys = Object.keys(kvMap || {});
+    if (!keys.length) return '';
+    var sid = String(siteId || '').toLowerCase();
+    try {
+      if (sid === 'speakingpart3b1' || sid === 'speakingpart3b2') {
+        var arr = safeJsonParse(kvMap[keys[0]]);
+        if (Array.isArray(arr) && arr.length) return arr.length + ' chủ đề đã luyện';
+      }
+      if (sid === 'vstepspeakingpart1b1' || sid === 'vstepspeakingpart1b2' || sid === 'speakingpart2b1' || sid === 'speakingpart2b2') {
+        var obj = safeJsonParse(kvMap[keys[0]]);
+        if (obj && typeof obj === 'object') {
+          var topics = Array.isArray(obj.completedTopics) ? obj.completedTopics.length : (obj.completed && typeof obj.completed === 'object' ? Object.keys(obj.completed).length : 0);
+          if (topics > 0) return topics + ' chủ đề đã luyện';
+        }
+      }
+      if (sid === 'vsteplistening') {
+        var lp = safeJsonParse(kvMap['vstep-listening-progress']);
+        if (lp && lp.completedTests) {
+          var doneT = Object.keys(lp.completedTests).length;
+          if (doneT > 0) return doneT + ' bài nghe đã làm';
+        }
+      }
+      if (sid === 'luyennghechongdiec') {
+        var days = keys.filter(function (k) { return k.indexOf('vstep_day_') === 0; }).length;
+        if (days > 0) return days + ' ngày đã luyện';
+      }
+      if (sid === 'luyennghetangcuong') {
+        var ans = safeJsonParse(kvMap['vstepListeningAnswers']);
+        if (ans && typeof ans === 'object') {
+          var cnt = Object.keys(ans).length;
+          if (cnt > 0) return cnt + ' bài đã lưu đáp án';
+        }
+      }
+      if (sid === 'vstepreadingmocktests') {
+        var hist = safeJsonParse(kvMap['vstep_reading_history']);
+        if (Array.isArray(hist) && hist.length) return hist.length + ' lượt thi đã lưu';
+        if (kvMap['vstep_saved_exam_progress']) return 'Đang lưu bài thi dở';
+      }
+      if (sid === 'vstepwritingtask2b1' || sid === 'vstepwritingtask2b2') {
+        var eArr = safeJsonParse(kvMap['vstep_completed_essays'] || kvMap['vstep_b2_completed_essays']);
+        if (Array.isArray(eArr) && eArr.length) return eArr.length + ' bài luận đã hoàn thành';
+      }
+      if (sid === 'vstepwritingtask1practice-b1' || sid === 'vstepwritingtask1practice-b2' || sid === 'writingtask1practice-b2nangcao') {
+        var lh = safeJsonParse(kvMap['letter_history'] || kvMap['vstep_letters_b2_history']);
+        if (Array.isArray(lh) && lh.length) return lh.length + ' lá thư đã lưu';
+      }
+      if (sid === 'toeiclistening') {
+        var aq = safeJsonParse(kvMap['toeic_answered_questions']);
+        var qCnt = Array.isArray(aq) ? aq.length : (aq && typeof aq === 'object' ? Object.keys(aq).length : 0);
+        if (qCnt > 0) return qCnt + ' câu nghe đã làm';
+      }
+      if (sid === 'toeicreadingpart5') {
+        var r5 = safeJsonParse(kvMap['toeic_r5_progress']);
+        if (r5 && r5.completed) {
+          var cCnt = Object.keys(r5.completed).length;
+          if (cCnt > 0) return cCnt + ' bài đọc đã hoàn thành';
+        }
+        if (r5 && r5.p6Drafts && Object.keys(r5.p6Drafts).length > 0) return 'Đang lưu bài Part 6 dở';
+      }
+      if (sid === 'toeicwriting') {
+        var tw = safeJsonParse(kvMap['toeic_writing_progress']);
+        if (tw && typeof tw === 'object') {
+          var twCnt = Array.isArray(tw) ? tw.length : Object.keys(tw).length;
+          if (twCnt > 0) return twCnt + ' mục đã luyện';
+        }
+      }
+      if (sid === 'toeicplacementtest') {
+        var td = safeJsonParse(kvMap['toeic_exam_drafts_v2']);
+        if (td && typeof td === 'object' && Object.keys(td).length > 0) return 'Đang lưu bài thi dở (' + Object.keys(td).length + ' đề)';
+      }
+      if (sid === 'vstepmocktests') {
+        return keys.length + ' đề đang lưu tiến độ';
+      }
+    } catch (_) {}
+    return 'Đã sao lưu tiến độ (' + keys.length + ' mục)';
+  }
 
   function buildProgressStudentSlug(name, classCode) {
     var cleanName = stripTones(name).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -6495,15 +6594,39 @@
     if (dataJson.length > 620000) return Promise.resolve({ ok: false, skipped: true });
 
     var url = PROGRESS_RTDB_BASE + '/' + encodeURIComponent(String(siteId).toLowerCase()) + '/' + encodeURIComponent(slug) + '.json';
+    var ts = updatedAtMs || Date.now();
+    var summaryText = computeProgressSummaryText(siteId, kvMap);
     var body = JSON.stringify({
       siteId: String(siteId).toLowerCase(),
       siteName: SITE_NAME,
       studentName: studentName || '',
       classCode: normalizeClassCode(classCode || ''),
-      updatedAt: updatedAtMs || Date.now(),
+      updatedAt: ts,
       keyCount: keyList.length,
+      summaryText: summaryText,
       dataJson: dataJson
     });
+
+    // Đồng thời ghi 1 bản tóm tắt siêu nhẹ vào vstep_progress_index_v1/<slug>/<siteId> để E-Learning Profile đọc tức thì
+    var idxUrl = PROGRESS_INDEX_RTDB_BASE + '/' + encodeURIComponent(slug) + '/' + encodeURIComponent(String(siteId).toLowerCase()) + '.json';
+    var idxBody = JSON.stringify({
+      siteId: String(siteId).toLowerCase(),
+      siteName: SITE_NAME,
+      studentName: studentName || '',
+      classCode: normalizeClassCode(classCode || ''),
+      updatedAt: ts,
+      keyCount: keyList.length,
+      summaryText: summaryText
+    });
+    try {
+      fetch(idxUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: idxBody,
+        keepalive: !!useKeepalive
+      }).catch(function () {});
+    } catch (_) {}
+
     return fetch(url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
