@@ -385,19 +385,28 @@
     return null;
   }
 
+  var LOGIN_NAME_SELECTORS = [
+    '#gateway-name', '#lock-student-name', '#vstep-input-name', '#vstep-auth-name',
+    '#login-student-name', '#student-name-input', '#modalStudentNameInput',
+    '#loginNameInput', '#loginFullName', '#inputFullName', '#studentNameInput',
+    '#student-name', '#login-name', '#input-student-name', '#auth-name', '#user-name',
+    '#nameInput', '#studentName', '#inputName', '#fullName',
+    'input[placeholder*="họ và tên" i]', 'input[placeholder*="ho va ten" i]',
+    'input[placeholder*="họ tên" i]', 'input[placeholder*="ho ten" i]'
+  ];
+  var LOGIN_CLASS_SELECTORS = [
+    '#gateway-class', '#lock-student-class', '#vstep-input-class', '#vstep-auth-class',
+    '#login-student-class', '#student-class-input', '#modalStudentClassInput',
+    '#loginClassInput', '#loginClass', '#inputStudentClass', '#studentClassInput',
+    '#student-class', '#login-class', '#input-student-class', '#auth-class', '#user-class',
+    '#classInput', '#studentClass', '#inputClass', '#classCode',
+    'input[placeholder*="mã lớp" i]', 'input[placeholder*="ma lop" i]',
+    'input[placeholder*="lớp học" i]', 'input[placeholder*="lop hoc" i]'
+  ];
+
   function captureLoginInputsFromDOM() {
-    var nameInputs = [
-      '#gateway-name', '#lock-student-name', '#vstep-input-name', '#student-name-input', '#modalStudentNameInput',
-      '#student-name', '#login-name', '#input-student-name', '#auth-name', '#user-name',
-      '#nameInput', '#studentName', '#inputName',
-      'input[placeholder*="họ và tên" i]', 'input[placeholder*="ho va ten" i]'
-    ];
-    var classInputs = [
-      '#gateway-class', '#lock-student-class', '#vstep-input-class', '#student-class-input', '#modalStudentClassInput',
-      '#student-class', '#login-class', '#input-student-class', '#auth-class', '#user-class',
-      '#classInput', '#studentClass', '#inputClass',
-      'input[placeholder*="mã lớp" i]', 'input[placeholder*="ma lop" i]', 'input[placeholder*="lớp học" i]'
-    ];
+    var nameInputs = LOGIN_NAME_SELECTORS;
+    var classInputs = LOGIN_CLASS_SELECTORS;
 
     var foundName = '';
     var foundClass = '';
@@ -661,7 +670,7 @@
       var lCorTxt = lCor ? cleanText(lCor.textContent, 20) : '';
       var rCorTxt = rCor ? cleanText(rCor.textContent, 20) : '';
       var tParts = [];
-      if (isVisible(resTotalEl) && tVal) tParts.push('Tổng: ' + tVal + '/990');
+      if (isVisible(resTotalEl) && tVal) tParts.push('Tổng: ' + (/\/990\b/.test(tVal) ? tVal : (tVal + '/990')));
       if (lScr && isVisible(lScr) && lValTxt) tParts.push('L: ' + lValTxt + (lCorTxt ? ' (' + lCorTxt + ')' : ''));
       if (rScr && isVisible(rScr) && rValTxt) tParts.push('R: ' + rValTxt + (rCorTxt ? ' (' + rCorTxt + ')' : ''));
       if (tParts.length) return tParts.join(' | ');
@@ -2261,32 +2270,104 @@
     try { document.documentElement.style.overflow = 'hidden'; } catch (_) {}
   }
 
+  function setInputValueSafely(el, val) {
+    if (!el) return;
+    var str = String(val == null ? '' : val);
+    if (el.value === str) return;
+    try {
+      var proto = el.tagName === 'SELECT'
+        ? (window.HTMLSelectElement && window.HTMLSelectElement.prototype)
+        : (window.HTMLInputElement && window.HTMLInputElement.prototype);
+      var desc = proto && Object.getOwnPropertyDescriptor(proto, 'value');
+      if (desc && typeof desc.set === 'function') desc.set.call(el, str);
+      else el.value = str;
+    } catch (_) {
+      el.value = str;
+    }
+    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) {}
+    try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (_) {}
+  }
+
+  function isSafeLoginTextField(el) {
+    if (!el || el.nodeType !== 1 || el.disabled || el.readOnly) return false;
+    var type = String(el.type || '').toLowerCase();
+    if (type && type !== 'text') return false;
+    var idCls = ((el.id || '') + ' ' + (el.name || '')).toLowerCase();
+    if (/(pass|pw|unlock|search|filter|email|topic|note|comment|feedback)/.test(idCls)) return false;
+    var ph = String(el.placeholder || '').toLowerCase();
+    if (/(tìm|tim\s|search|lọc|loc\s)/.test(ph)) return false;
+    return true;
+  }
+
+  function bindUserEditGuard(el) {
+    if (!el || el.dataset.vstepEditGuard === '1') return;
+    el.dataset.vstepEditGuard = '1';
+    el.addEventListener('input', function (ev) {
+      if (ev && ev.isTrusted) el.dataset.vstepUserEdited = '1';
+    });
+  }
+
+  var ssoPrefillObserver = null;
+
   function prefillLoginInputsFromSSO(sso) {
     if (!sso || !sso.studentName) return;
-    var nameInputs = [
-      '#gateway-name', '#lock-student-name', '#vstep-input-name', '#student-name-input', '#modalStudentNameInput',
-      '#student-name', '#login-name', '#input-student-name', '#auth-name', '#user-name',
-      '#nameInput', '#studentName', '#inputName'
-    ];
-    var classInputs = [
-      '#gateway-class', '#lock-student-class', '#vstep-input-class', '#student-class-input', '#modalStudentClassInput',
-      '#student-class', '#login-class', '#input-student-class', '#auth-class', '#user-class',
-      '#classInput', '#studentClass', '#inputClass'
-    ];
-    for (var i = 0; i < nameInputs.length; i++) {
-      var el = document.querySelector(nameInputs[i]);
-      if (el && !el.value) {
-        el.value = sso.studentName;
-        el.dispatchEvent(new Event('input', { bubbles: true }));
+    var filledAnyVisible = false;
+    var lastContainer = null;
+
+    function fillMatches(selectors, val) {
+      if (!val) return;
+      for (var i = 0; i < selectors.length; i++) {
+        var els;
+        try { els = document.querySelectorAll(selectors[i]); } catch (_) { continue; }
+        for (var j = 0; j < els.length; j++) {
+          var el = els[j];
+          if (!isSafeLoginTextField(el)) continue;
+          bindUserEditGuard(el);
+          if (el.dataset.vstepUserEdited === '1') continue;
+          // Điền khi ô trống, hoặc ghi đè 1 lần nếu đang lưu tên cũ khác với tài khoản E-Learning hiện tại
+          if (!String(el.value || '').trim() || el.dataset.vstepSsoFilled !== '1') {
+            setInputValueSafely(el, val);
+            el.dataset.vstepSsoFilled = '1';
+          }
+          if (isVisible(el)) {
+            filledAnyVisible = true;
+            lastContainer = el.closest('form, .modal, .login-box, .gateway-card, #access-gateway, #loginOverlay, #vstep-login-overlay, #login-overlay, .login-overlay, .vstep-auth-overlay, .lock-screen-overlay, [role="dialog"]') || document;
+          }
+        }
       }
     }
-    for (var j = 0; j < classInputs.length; j++) {
-      var cel = document.querySelector(classInputs[j]);
-      if (cel && !cel.value && sso.classCode) {
-        cel.value = sso.classCode;
-        cel.dispatchEvent(new Event('input', { bubbles: true }));
+
+    fillMatches(LOGIN_NAME_SELECTORS, sso.studentName);
+    fillMatches(LOGIN_CLASS_SELECTORS, sso.classCode || '');
+
+    // Sau khi điền sẵn Họ tên & Lớp, tự đưa con trỏ vào ô Mật khẩu (tuyệt đối KHÔNG điền sẵn mật khẩu)
+    if (filledAnyVisible && lastContainer) {
+      var pwEl = lastContainer.querySelector('input[type="password"]');
+      if (pwEl && isVisible(pwEl) && !pwEl.disabled && pwEl.dataset.vstepSsoFocused !== '1') {
+        pwEl.dataset.vstepSsoFocused = '1';
+        try { pwEl.focus(); } catch (_) {}
       }
     }
+  }
+
+  function startSSOPrefillWatcher(sso) {
+    if (!sso || !sso.studentName) return;
+    prefillLoginInputsFromSSO(sso);
+    var delays = [300, 900, 2000, 4000];
+    for (var i = 0; i < delays.length; i++) {
+      setTimeout(function () { prefillLoginInputsFromSSO(sso); }, delays[i]);
+    }
+    if (ssoPrefillObserver || !window.MutationObserver || !document.body) return;
+    var timer = null;
+    ssoPrefillObserver = new MutationObserver(function () {
+      if (timer) return;
+      timer = setTimeout(function () {
+        timer = null;
+        var cur = readPortalSSO() || sso;
+        if (cur && cur.studentName) prefillLoginInputsFromSSO(cur);
+      }, 120);
+    });
+    try { ssoPrefillObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] }); } catch (_) {}
   }
 
   function isValidPortalEmail(email) {
@@ -2482,6 +2563,11 @@
           localStorage.setItem('vstep_student_class', 'GV');
         }
       } catch (_) {}
+      startSSOPrefillWatcher({
+        studentName: (sso && sso.studentName) || 'PTMN',
+        classCode: (sso && sso.classCode) || 'GV',
+        isTeacher: true
+      });
       return;
     }
 
@@ -2569,8 +2655,7 @@
       // Lưu sẵn cache đăng nhập từ E-Learning Profile để tracker ghi nhận ngay lập tức
       cachedLoginInput = { name: sso.studentName, classCode: sso.classCode };
       safeStorageSet(sessionStorage, TAB_LOGIN_CACHE_KEY, JSON.stringify(cachedLoginInput));
-      prefillLoginInputsFromSSO(sso);
-      setTimeout(function () { prefillLoginInputsFromSSO(sso); }, 900);
+      startSSOPrefillWatcher(sso);
 
       // Xác thực TRỰC TIẾP với Google Sheet (chặn ngay cả khi học viên mở link bookmark trực tiếp sau khi cô bấm "Khóa lớp", đổi mật khẩu hoặc tắt web trong "Chọn web mở")
       startLiveClassAccessMonitor(sso);
@@ -6300,7 +6385,7 @@
     },
     'toeicreadingpart5': {
       bucket: 'toeicreadingpart5',
-      exact: ['toeic_r5_progress'],
+      exact: ['toeic_reading_progress_v1'],
       prefixes: ['chapter_', 'test_']
     },
     'toeicwriting': {
@@ -6368,12 +6453,14 @@
         if (qCnt > 0) return qCnt + ' câu nghe đã làm';
       }
       if (sid === 'toeicreadingpart5') {
-        var r5 = safeJsonParse(kvMap['toeic_r5_progress']);
-        if (r5 && r5.completed) {
-          var cCnt = Object.keys(r5.completed).length;
-          if (cCnt > 0) return cCnt + ' bài đọc đã hoàn thành';
+        var r5 = safeJsonParse(kvMap['toeic_reading_progress_v1']);
+        if (r5 && typeof r5 === 'object') {
+          var p5c = r5.part5 && typeof r5.part5 === 'object' ? Object.keys(r5.part5).length : 0;
+          var p6c = r5.part6 && typeof r5.part6 === 'object' ? Object.keys(r5.part6).length : 0;
+          var p7c = r5.part7 && typeof r5.part7 === 'object' ? Object.keys(r5.part7).length : 0;
+          var totR = p5c + p6c + p7c;
+          if (totR > 0) return totR + ' mục đọc đã lưu';
         }
-        if (r5 && r5.p6Drafts && Object.keys(r5.p6Drafts).length > 0) return 'Đang lưu bài Part 6 dở';
       }
       if (sid === 'toeicwriting') {
         var tw = safeJsonParse(kvMap['toeic_writing_progress']);
