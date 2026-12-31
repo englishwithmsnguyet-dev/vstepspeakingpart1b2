@@ -463,6 +463,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.VstepPart1Grader && typeof window.VstepPart1Grader.onLoginChanged === 'function') {
             window.VstepPart1Grader.onLoginChanged();
         }
+        if (window.VstepGrammarChecker && typeof window.VstepGrammarChecker.refreshAll === 'function') {
+            window.VstepGrammarChecker.refreshAll();
+        }
     };
 
     // Luôn luôn hiển thị modal đăng nhập mỗi khi tải lại trang / refresh
@@ -3481,6 +3484,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 ❓ Câu hỏi: <strong>${d.exQ}</strong>
                             </div>
                             ${getExampleTimerHTML('yn-' + state.ynIndex)}
+                            ${window.VstepGrammarChecker ? window.VstepGrammarChecker.renderBox({ id: 'yn-' + state.ynIndex, question: d.exQ, context: d.title, compact: true }) : ''}
                             <div style="margin-top:0.75rem;">
                                 <button class="btn-audio-sample" style="background:#8b5cf6; margin-bottom:0.5rem; cursor:pointer;" onclick="toggleSampleAnswer(this)">
                                     <i class="fa-solid fa-eye"></i> Nhấn xem câu trả lời mẫu
@@ -3807,6 +3811,7 @@ const renderChoice = (o) => {
                                 ❓ Câu hỏi: <strong>${d.exQ}</strong>
                             </div>
                             ${getExampleTimerHTML('choice-' + (typeof o !== 'undefined' ? o : 'opt1'))}
+                            ${window.VstepGrammarChecker ? window.VstepGrammarChecker.renderBox({ id: 'choice-' + (typeof o !== 'undefined' ? o : 'opt1'), question: d.exQ, context: d.title, compact: true }) : ''}
                             <div style="margin-top:0.75rem;">
                                 <button class="btn-audio-sample" style="background:#8b5cf6; margin-bottom:0.5rem; cursor:pointer;" onclick="toggleSampleAnswer(this)">
                                     <i class="fa-solid fa-eye"></i> Nhấn xem câu trả lời mẫu
@@ -6524,6 +6529,7 @@ const whShowcase = document.getElementById('wh-showcase');
                                         ❓ Câu hỏi: <strong>${item.exQ}</strong>
                                     </div>
                                     ${getExampleTimerHTML('wh-' + cat + '-' + idx)}
+                                    ${window.VstepGrammarChecker ? window.VstepGrammarChecker.renderBox({ id: 'wh-' + cat + '-' + idx, question: item.exQ, context: item.title, compact: true }) : ''}
                                     <div style="margin-top:0.75rem;">
                                         <button class="btn-audio-sample" style="background:#8b5cf6; margin-bottom:0.5rem; cursor:pointer;" onclick="toggleSampleAnswer(this)">
                                             <i class="fa-solid fa-eye"></i> Nhấn xem câu trả lời mẫu
@@ -6734,6 +6740,9 @@ const whShowcase = document.getElementById('wh-showcase');
                             hintEl.classList.remove('hidden');
                         }
                         speakText((final.exQ || final.title || '').replace(/<[^>]*>/g, ''));
+                        if (window.VstepGrammarChecker && typeof window.VstepGrammarChecker.mountWheel === 'function') {
+                            window.VstepGrammarChecker.mountWheel(hintEl, type, final.exQ || final.title || '');
+                        }
                         
                         const recordBox = document.getElementById('record-box-' + type);
                         if (recordBox) {
@@ -58171,6 +58180,9 @@ function renderPracticeTopic(topicId) {
                         </div>
                     </div>
                 </div>
+
+                <!-- 3.5 NHẬP ĐÁP ÁN CỦA BẠN ĐỂ KIỂM TRA NGỮ PHÁP -->
+                ${window.VstepGrammarChecker ? window.VstepGrammarChecker.renderBox({ id: 'topic-' + topic.id + '-q-' + q.qNum, question: q.question, context: q.qType || '' }) : ''}
 
                 <!-- 4. GỢI Ý ĐÁP ÁN MẪU THAM KHẢO -->
                 <div class="topic-section-box" style="border: 1.5px solid rgba(139, 92, 246, 0.4); box-shadow: 0 4px 6px -1px rgba(139, 92, 246, 0.08); border-radius: 14px; overflow: hidden; margin-bottom: 1.25rem;">
