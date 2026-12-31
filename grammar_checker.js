@@ -444,7 +444,7 @@
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang kiểm tra...';
     }
-    if (statusEl) statusEl.textContent = 'Trợ lý AI đang đọc câu trả lời và rà lỗi ngữ pháp...';
+    if (statusEl) statusEl.textContent = 'Trợ lý Miss Nguyệt đang đọc câu trả lời và rà lỗi ngữ pháp...';
 
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timeoutId = controller ? setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS) : null;
