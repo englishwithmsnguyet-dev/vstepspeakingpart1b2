@@ -306,10 +306,11 @@
     var text = (entry && entry.text) || '';
     var result = (entry && entry.result) || null;
     var domId = 'p1-gc-' + slugify(entryId).slice(0, 40) + '-' + (++boxSeq);
+    var isOpen = opts.open !== false;
     var placeholder = 'Gõ câu trả lời tiếng Anh của bạn tại đây (có thể viết tắt tự nhiên như I\'m, don\'t, it\'s...)';
 
     return (
-      '<div class="p1-gc-box' + (opts.compact ? ' compact' : '') + (opts.open ? ' open' : '') + '" id="' + escHtml(domId) + '"' +
+      '<div class="p1-gc-box' + (opts.compact ? ' compact' : '') + (isOpen ? ' open' : '') + '" id="' + escHtml(domId) + '"' +
       ' data-gc-id="' + escHtml(entryId) + '"' +
       ' data-gc-question="' + escHtml(question) + '"' +
       ' data-gc-context="' + escHtml(context) + '"' +
@@ -499,11 +500,12 @@
     global.document.addEventListener('click', function (e) {
       var box = e.target && e.target.closest ? e.target.closest('.p1-gc-box') : null;
       if (!box) return;
-      // Prevent outer .accordion-box click handler from collapsing the parent card
-      e.stopPropagation();
 
       var actionEl = e.target.closest('[data-gc-action]');
       if (!actionEl) return;
+      // Use capture phase so outer .accordion-content onclick="event.stopPropagation()" never swallows clicks;
+      // only stop propagation on handled actions so clicking the textarea still focuses normally.
+      e.stopPropagation();
       var action = actionEl.getAttribute('data-gc-action');
 
       if (action === 'toggle') {
@@ -526,7 +528,7 @@
         var st = box.querySelector('.p1-gc-status');
         if (st) st.textContent = 'Đã xóa nháp.';
       }
-    });
+    }, true);
 
     global.document.addEventListener('input', function (e) {
       var ta = e.target;
