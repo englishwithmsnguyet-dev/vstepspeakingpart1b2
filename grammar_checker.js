@@ -202,6 +202,8 @@
       '.p1-gc-res-head.good{color:#047857;}',
       '.p1-gc-res-head.warn{color:#b45309;}',
       '.p1-gc-res-head.err{color:#b91c1c;}',
+      '.p1-gc-level-tag{font-size:0.76rem;font-weight:800;padding:0.18rem 0.6rem;border-radius:999px;background:rgba(59,130,246,0.14);color:#1d4ed8;border:1px solid rgba(59,130,246,0.3);margin-left:auto;}',
+      'body.dark-mode .p1-gc-level-tag,[data-theme="dark"] .p1-gc-level-tag{color:#93c5fd;background:rgba(59,130,246,0.22);}',
       'body.dark-mode .p1-gc-res-head.good,[data-theme="dark"] .p1-gc-res-head.good{color:#6ee7b7;}',
       'body.dark-mode .p1-gc-res-head.warn,[data-theme="dark"] .p1-gc-res-head.warn{color:#fcd34d;}',
       'body.dark-mode .p1-gc-res-head.err,[data-theme="dark"] .p1-gc-res-head.err{color:#fca5a5;}',
@@ -247,8 +249,12 @@
         '</div>'
       : '';
 
+    var levelTagHtml = result.estimatedLevel
+      ? '<span class="p1-gc-level-tag" title="Ước lượng tham khảo dựa trên từ vựng, ngữ pháp &amp; ý tưởng (không chấm phát âm)">🎯 Ước lượng: ' + escHtml(result.estimatedLevel) + '</span>'
+      : '';
+
     return '<div class="p1-gc-result ' + cls + '">' +
-      '<div class="p1-gc-res-head ' + cls + '"><i class="fa-solid ' + icon + '"></i> ' + escHtml(label) + '</div>' +
+      '<div class="p1-gc-res-head ' + cls + '"><i class="fa-solid ' + icon + '"></i> ' + escHtml(label) + levelTagHtml + '</div>' +
       (result.feedback ? '<div class="p1-gc-feedback">' + escHtml(result.feedback) + '</div>' : '') +
       errListHtml +
       correctedHtml +
@@ -462,6 +468,7 @@
         }
         var result = {
           level: data.level || level,
+          estimatedLevel: data.estimatedLevel || '',
           isGood: !!data.isGood,
           scoreLabel: data.scoreLabel || (data.isGood ? 'Chuẩn rồi!' : 'Cần chỉnh vài chỗ'),
           feedback: data.feedback || '',
